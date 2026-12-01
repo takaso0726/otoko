@@ -264,19 +264,19 @@ MonoBehaviour:
   p1: {fileID: 0}
   p2: {fileID: 0}
   visible: 1
-  sizeLevel: 2
+  sizeLevel: 1
   sizeScales:
   - 0
   - 0.5
   - 0.75
   - 1
-  maxFrames: 120
-  cellWidth: 15
-  cellHeight: 34
-  cellSpacing: 1.65
+  maxFrames: 68
+  cellWidth: 14.2
+  cellHeight: 15.6
+  cellSpacing: 3
   showCursor: 1
-  fontSize: 50
-  yRatio: 0.8
+  fontSize: 29
+  yRatio: 0.667
   holdIdleFrames: 30
   texFrame: {fileID: 2800000, guid: 17b5de98eca9ab44f89ef844dd75e33e, type: 3}
   texIdle: {fileID: 2800000, guid: 7e965cbd20d1abe43b443f535d8e45d3, type: 3}
@@ -1073,7 +1073,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e97edcf51054b57469e09bda4b0ea584, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraController
-  targets: []
+  targets:
+  - {fileID: 0}
+  - {fileID: 0}
   autoRegisterByTag: 0
   autoRegisterPlayerTag: Player
   autoRegisterEnemyTag: Enemy
@@ -1084,7 +1086,7 @@ MonoBehaviour:
   baseOffset: {x: 10, y: 0, z: 0}
   fixedZoomEnabled: 0
   fixedZoomDistance: 10
-  minZoomDistance: 6
+  minZoomDistance: 4
   maxZoomDistance: 20
   spreadToDistanceMultiplier: 1.22
   zoomSmoothTime: 0.06
@@ -2478,8 +2480,8 @@ MonoBehaviour:
   player1SpawnPoint: {fileID: 1435874237}
   player2SpawnPoint: {fileID: 1195980007}
   fallbackPrefab: {fileID: 0}
-  debugPlayer1Prefab: {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
-  debugPlayer2Prefab: {fileID: 6579696662840406147, guid: 436015be16575c5409355b98d3975cb7, type: 3}
+  debugPlayer1Prefab: {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
+  debugPlayer2Prefab: {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
   debugSpawnKey: 102
   gameMNG: {fileID: 0}
   cameraController: {fileID: 0}
