@@ -1680,6 +1680,12 @@ MonoBehaviour:
   specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
   specialEffectOffset: {x: 0, y: 0, z: 0}
   specialEffectLifetime: 2.45
+  enableBananaKey: 1
+  bananaPrefab: {fileID: 3694328444151948466, guid: 7cc9bc7e9dbd27b49bf7d041962724de, type: 3}
+  bananaPositionOffset: {x: 0.4, y: -0.01, z: 0.22}
+  bananaRotationOffset: {x: 0, y: 0, z: 0}
+  bananaScale: {x: 1, y: 1, z: 1}
+  bananaRemoveColliders: 0
   enemy: {fileID: 0}
   enemyPlayer: {fileID: 0}
   animator: {fileID: 5361200534041497870, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}

@@ -7,6 +7,19 @@ MonoImporter:
   - MenBlock_se: {instanceID: 0}
   - Men_particle: {instanceID: 0}
   - Hit_particle: {instanceID: 0}
+  - throwSe: {instanceID: 0}
+  - jumpSe: {instanceID: 0}
+  - throwLaunchSe: {instanceID: 0}
+  - landSe: {instanceID: 0}
+  - punchSe: {instanceID: 0}
+  - flyingKickSe: {instanceID: 0}
+  - kickSe: {instanceID: 0}
+  - upKickSe: {instanceID: 0}
+  - downKickSe: {instanceID: 0}
+  - upPunchSe: {instanceID: 0}
+  - downPunchSe: {instanceID: 0}
+  - crouchPunchSe: {instanceID: 0}
+  - missSe: {instanceID: 0}
   - punchHitEffectData: {instanceID: 0}
   - kickHitEffectData: {instanceID: 0}
   - guardHitEffectData: {instanceID: 0}
@@ -15,12 +28,20 @@ MonoImporter:
   - guardSuccessEffectPrefab: {instanceID: 0}
   - guardBuffEffectPrefab: {instanceID: 0}
   - kankiChargeEffectPrefab: {fileID: 6396199705279390725, guid: 3033e5beaf41edf45b102dad69361753, type: 3}
+  - kankiChargeEffectPrefab_Ground: {instanceID: 0}
+  - kankiReviveEffectPrefab: {instanceID: 0}
+  - kankiReviveEffectPrefab_Ground: {instanceID: 0}
+  - reviveBuffEffectPrefab: {instanceID: 0}
+  - reviveBuffEffectPrefab_Ground: {instanceID: 0}
   - specialSe: {instanceID: 0}
   - specialEffectPrefab: {instanceID: 0}
+  - bananaPrefab: {fileID: 3694328444151948466, guid: 7cc9bc7e9dbd27b49bf7d041962724de, type: 3}
   - enemy: {instanceID: 0}
   - enemyPlayer: {instanceID: 0}
   - animator: {instanceID: 0}
   - fightingCamera: {instanceID: 0}
+  - mashButtonNormalImage: {instanceID: 0}
+  - mashButtonPressedImage: {instanceID: 0}
   executionOrder: 0
   icon: {instanceID: 0}
   userData: 

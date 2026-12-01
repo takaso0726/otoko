@@ -1011,6 +1011,26 @@ public class Player : MonoBehaviour
     [SerializeField] float specialEffectLifetime = 1.5f;
 
     //=====================================================
+    // ★追加：Bキーでバナナの被り物を頭の上に載せる／外す
+    //=====================================================
+    [Header("バナナの被り物（Bキー）")]
+    [Tooltip("ONにすると、このキャラクターでBキーによるバナナの被り物の着脱が使えます。")]
+    [SerializeField] bool enableBananaKey = true;
+    [Tooltip("頭に載せるバナナのPrefab")]
+    [SerializeField] GameObject bananaPrefab;
+    [Tooltip("頭ボーンからのずらし量（キャラクター基準：X=右、Y=上、Z=正面）。実行中に変更しても即反映されます。")]
+    [SerializeField] Vector3 bananaPositionOffset = new Vector3(0f, 0.2f, 0f);
+    [Tooltip("バナナの向き補正（キャラクターの正面を基準としたオイラー角）。実行中に変更しても即反映されます。")]
+    [SerializeField] Vector3 bananaRotationOffset = Vector3.zero;
+    [Tooltip("バナナの大きさ倍率（X・Y・Z別。Prefabの元の大きさに掛けます）。実行中に変更しても即反映されます。")]
+    [SerializeField] Vector3 bananaScale = Vector3.one;
+    [Tooltip("ON：被り物のコライダーを取り除く（攻撃・被弾判定や移動の邪魔をしないため。通常はONのまま）。")]
+    [SerializeField] bool bananaRemoveColliders = true;
+    GameObject activeBanana; // 現在載せているバナナ（載せていなければnull）
+    Transform bananaAnchor;  // バナナの取り付け先（頭）
+    Vector3 bananaBaseScale = Vector3.one; // Prefab本来の大きさ
+
+    //=====================================================
     // ★外部参照
     //=====================================================
     [Header("参照")]
@@ -2208,6 +2228,9 @@ public class Player : MonoBehaviour
             }
         }
 
+        // ★追加：Bキーでバナナの被り物を頭に載せる／外す（対象キャラクターはenableBananaKeyで選択）
+        HandleBananaKey();
+
         // ヒットストップ処理を最優先で消化する。動けない間は他の入力・状態処理を一切行わない。
         if (hitStopTimer > 0)
         {
@@ -2318,8 +2341,88 @@ public class Player : MonoBehaviour
     //   ①P1・P2同士が重なっていたら押しのけ合い（ResolvePlayerOverlap）、
     //   ②最終的なワールド座標をminPosition?maxPositionの範囲内へ強制的に収める（ClampPositionWithinBounds）。
     //   Updateの最後ではなくLateUpdateで行うことで、物理演算(FixedUpdate)による移動分も確実に制限できる。
+    // ★追加：Bキーでバナナの被り物を着脱する（もう一度押すと外れる）
+    void HandleBananaKey()
+    {
+        if (Keyboard.current == null || !Keyboard.current.bKey.wasPressedThisFrame) return;
+        if (!enableBananaKey) return;
+
+        if (activeBanana != null)
+        {
+            Destroy(activeBanana);
+            activeBanana = null;
+            DLog($"[{PlayerName}] バナナの被り物を外しました");
+            return;
+        }
+        EquipBanana();
+    }
+
+    // ★追加：バナナのPrefabを生成し、頭ボーンの子にして頭の上へ載せる
+    void EquipBanana()
+    {
+        if (bananaPrefab == null)
+        {
+            Debug.LogWarning($"[{PlayerName}] bananaPrefabが未設定です。Inspectorで設定してください。", this);
+            return;
+        }
+
+        Transform anchor = FindBananaAnchor();
+        if (anchor == null)
+        {
+            Debug.LogWarning($"[{PlayerName}] 頭の位置（Headボーン／P-Head）が見つからないため、バナナを載せられません。", this);
+            return;
+        }
+
+        // 生成して頭ボーンの子にする（位置・向き・大きさはApplyBananaTransformが毎フレーム反映する）
+        bananaBaseScale = bananaPrefab.transform.localScale;
+        activeBanana = Instantiate(bananaPrefab, anchor.position, transform.rotation);
+        bananaAnchor = anchor;
+        activeBanana.transform.SetParent(anchor, true);
+        ApplyBananaTransform();
+
+        if (bananaRemoveColliders)
+        {
+            foreach (var col in activeBanana.GetComponentsInChildren<Collider>(true))
+                Destroy(col);
+        }
+        DLog($"[{PlayerName}] バナナの被り物を載せました（anchor={anchor.name}）");
+    }
+
+    // ★追加：Inspectorの位置・向き・大きさをバナナへ反映する（LateUpdateから毎フレーム呼ぶ）。
+    //   位置・向きはキャラクター基準なので、左右の向き反転にも追従する。
+    void ApplyBananaTransform()
+    {
+        if (activeBanana == null || bananaAnchor == null) return;
+
+        Transform bt = activeBanana.transform;
+        bt.position = bananaAnchor.position + transform.rotation * bananaPositionOffset;
+        bt.rotation = transform.rotation * Quaternion.Euler(bananaRotationOffset);
+
+        // 頭ボーンのスケールの影響を打ち消して、見た目の大きさを「Prefabの大きさ×倍率」に保つ
+        Vector3 parentScale = bananaAnchor.lossyScale;
+        Vector3 want = Vector3.Scale(bananaBaseScale, bananaScale);
+        bt.localScale = new Vector3(
+            parentScale.x != 0f ? want.x / parentScale.x : want.x,
+            parentScale.y != 0f ? want.y / parentScale.y : want.y,
+            parentScale.z != 0f ? want.z / parentScale.z : want.z);
+    }
+
+    // ★追加：バナナを取り付ける頭のTransformを返す。
+    //   Humanoidなら頭ボーン → 無ければ当たり判定のP-Head → それも無ければ名前検索の順で探す。
+    Transform FindBananaAnchor()
+    {
+        if (animator != null && animator.isHuman)
+        {
+            Transform headBone = animator.GetBoneTransform(HumanBodyBones.Head);
+            if (headBone != null) return headBone;
+        }
+        if (Head != null) return Head.transform;
+        return FindDeepChild(transform, "P-Head");
+    }
+
     void LateUpdate()
     {
+        ApplyBananaTransform(); // ★追加：バナナの被り物の位置・向き・大きさを反映する
         CheckMissSeOnAttackEnd(); // ★追加：攻撃が当たらないまま終わった／中断された時の空振りSE
         SyncGuardAnimation(); // ★追加：仁王立ち（Guard状態）の間だけ、仁王立ちアニメーションを再生する
         TickGuardSuccessAnimation(); // ★追加：ガード成功アニメーションが終わったらGuard-success(Bool)をOFFにする
