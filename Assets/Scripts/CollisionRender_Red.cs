@@ -1,10 +1,14 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class ColliderVisualizer_Red : MonoBehaviour
 {
     Dictionary<Collider, GameObject> dict = new Dictionary<Collider, GameObject>();
+
+    // 現在の表示状態(trueで表示)
+    private bool isVisible = true;
 
     private GameObject CreatePrimitive(PrimitiveType type)
     {
@@ -74,17 +78,42 @@ public class ColliderVisualizer_Red : MonoBehaviour
             material.shader = Shader.Find("Sprites/Default");
             primitive.GetComponent<MeshRenderer>().material.color = new Color(0.8f, 0.3f, 0.3f, 0.45f);
 
+            primitive.SetActive(isVisible);
+
             this.dict.Add(collider, primitive);
+        }
+    }
+
+    // 全プリミティブの表示/非表示を反映する
+    void SetVisible(bool visible)
+    {
+        isVisible = visible;
+
+        foreach (var kv in this.dict)
+        {
+            if (kv.Value != null)
+            {
+                kv.Value.SetActive(isVisible);
+            }
         }
     }
 
     void Update()
     {
+        // Fキーで表示/非表示を切り替え
+        if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
+        {
+            SetVisible(!isVisible);
+        }
+
+        // 非表示中は位置・サイズの更新をスキップ
+        if (!isVisible) return;
+
         foreach (var kv in this.dict)
         {
             Collider collider = kv.Key;
             GameObject primitive = kv.Value;
-            if(collider != null)
+            if (collider != null)
             {
                 if (collider is SphereCollider)
                 {
@@ -99,7 +128,6 @@ public class ColliderVisualizer_Red : MonoBehaviour
                     UpdatePrimitive(primitive, collider as CapsuleCollider);
                 }
             }
-            
         }
     }
 }

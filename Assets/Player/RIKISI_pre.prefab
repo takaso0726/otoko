@@ -535,7 +535,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 209435251856366320}
-  - component: {fileID: 1735753392410387507}
   - component: {fileID: 6261284321129421980}
   - component: {fileID: 4290794036401664079}
   m_Layer: 10
@@ -560,29 +559,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 5114068414288122683}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 7.819}
---- !u!136 &1735753392410387507
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4784116282256231345}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 0
-  serializedVersion: 2
-  m_Radius: 0.5
-  m_Height: 1
-  m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &6261284321129421980
 MonoBehaviour:
   m_ObjectHideFlags: 0
