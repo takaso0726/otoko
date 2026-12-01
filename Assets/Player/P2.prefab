@@ -1820,20 +1820,20 @@ MonoBehaviour:
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
   punchTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 10
+    activeFrames: 3
   flyingKickTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 7
+    activeFrames: 5
   kickTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 15
+    activeFrames: 6
   upKickTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 30
+    activeFrames: 15
   downKickTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 12
+    activeFrames: 3
   upPunchTiming:
     startupFrames: 0
     activeFrames: 0
@@ -1845,12 +1845,12 @@ MonoBehaviour:
     activeFrames: 0
   specialTiming:
     startupFrames: 0
-    activeFrames: 0
+    activeFrames: 60
   punchAtk: 10
-  punchMissFrames: 15
-  punchHitFrames: 15
-  punchStunFrames: 9
-  punchHitStopFrames: 2
+  punchMissFrames: 17
+  punchHitFrames: 16
+  punchStunFrames: 5
+  punchHitStopFrames: 5
   punchKnockback:
     horizontalSpeed: 1
     upSpeed: 5
@@ -1959,8 +1959,8 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   kickAtk: 60
-  kickMissFrames: 18
-  kickHitFrames: 18
+  kickMissFrames: 21
+  kickHitFrames: 20
   kickStunFrames: 12
   kickHitStopFrames: 2
   kickKnockback:
@@ -1983,8 +1983,8 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   upKickAtk: 80
-  upKickMissFrames: 21
-  upKickHitFrames: 21
+  upKickMissFrames: 36
+  upKickHitFrames: 35
   upKickStunFrames: 15
   upKickHitStopFrames: 2
   upKickKnockback:
@@ -2007,7 +2007,7 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   downKickAtk: 20
-  downKickMissFrames: 15
+  downKickMissFrames: 16
   downKickHitFrames: 15
   downKickStunFrames: 12
   downKickHitStopFrames: 2
@@ -2083,7 +2083,7 @@ MonoBehaviour:
   reviveBuffEffectOffset: {x: 0, y: 0, z: 0}
   specialRequiredGauge: 100
   specialGaugeCost: 100
-  specialFrames: 180
+  specialFrames: 50
   specialSe: {fileID: 8300000, guid: 936ceddae1cbdf54da033375ff45f276, type: 3}
   specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
   specialEffectOffset: {x: 0, y: 0, z: 0}
@@ -2092,6 +2092,8 @@ MonoBehaviour:
   enemyPlayer: {fileID: 0}
   animator: {fileID: 321369193941556440}
   fightingCamera: {fileID: 9096632630280813122, guid: 89c452da849cda84489bc37e8a782689, type: 3}
+  guardSuccessStateName: Guard-success
+  guardSuccessAnimTimeoutFrames: 180
   downStartTrigger: Down-start
   downBoolParam: Down
   downReviveTrigger: Down-revive
@@ -2099,9 +2101,7 @@ MonoBehaviour:
   rebornStandUpFreezeFrames: 180
   hideOpponentDuringRebornFreeze: 1
   hideOpponentOnDualDownReborn: 1
-  enableRebornKnockback: 1
-  rebornKnockbackHorizontalSpeed: 99999
-  rebornKnockbackUpSpeed: 99999
+  enableRebornReturnToSpawn: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75
@@ -2204,7 +2204,7 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.64
+  m_Radius: 0.5
   m_Height: 1.88
   m_Direction: 1
   m_Center: {x: 0, y: 0.89, z: 0}
