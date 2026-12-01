@@ -1672,23 +1672,23 @@ MonoBehaviour:
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
   punchTiming:
-    startupFrames: 4
-    activeFrames: 4
+    startupFrames: 30
+    activeFrames: 5
   flyingKickTiming:
-    startupFrames: 0
-    activeFrames: 4
+    startupFrames: 2
+    activeFrames: 30
   kickTiming:
     startupFrames: 0
     activeFrames: 4
   upKickTiming:
-    startupFrames: 4
-    activeFrames: 6
+    startupFrames: 28
+    activeFrames: 8
   downKickTiming:
     startupFrames: 0
     activeFrames: 4
   upPunchTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 10
+    activeFrames: 5
   downPunchTiming:
     startupFrames: 0
     activeFrames: 0
@@ -1699,48 +1699,48 @@ MonoBehaviour:
     startupFrames: 0
     activeFrames: 4
   punchAtk: 10
-  punchMissFrames: 12
-  punchHitFrames: 10
+  punchMissFrames: 61
+  punchHitFrames: 60
   punchStunFrames: 9
   punchHitStopFrames: 2
   punchKnockback:
-    horizontalSpeed: 1
-    upSpeed: 5
-  punchStrength: 0
+    horizontalSpeed: 6
+    upSpeed: 7
+  punchStrength: 2
   flyingKickStrength: 1
   punchHitbox:
     head: 0
     body: 0
     rightArm: 0
     rightForeArm: 0
-    rightHand: 1
+    rightHand: 0
     rightUpLeg: 0
     rightLeg: 0
     rightFoot: 0
     leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
+    leftForeArm: 1
+    leftHand: 1
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
   flyingKickHitbox:
     head: 1
     body: 0
-    rightArm: 0
-    rightForeArm: 0
+    rightArm: 1
+    rightForeArm: 1
     rightHand: 1
-    rightUpLeg: 0
-    rightLeg: 0
+    rightUpLeg: 1
+    rightLeg: 1
     rightFoot: 1
-    leftArm: 0
-    leftForeArm: 0
+    leftArm: 1
+    leftForeArm: 1
     leftHand: 1
-    leftUpLeg: 0
-    leftLeg: 0
+    leftUpLeg: 1
+    leftLeg: 1
     leftFoot: 1
   upPunchAtk: 10
-  upPunchMissFrames: 36
-  upPunchHitFrames: 36
+  upPunchMissFrames: 31
+  upPunchHitFrames: 30
   upPunchStunFrames: 24
   upPunchHitStopFrames: 5
   upPunchKnockback:
@@ -1835,13 +1835,13 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   upKickAtk: 80
-  upKickMissFrames: 21
-  upKickHitFrames: 21
+  upKickMissFrames: 61
+  upKickHitFrames: 60
   upKickStunFrames: 15
   upKickHitStopFrames: 2
   upKickKnockback:
-    horizontalSpeed: 5
-    upSpeed: 10
+    horizontalSpeed: 10
+    upSpeed: 7
   upKickStrength: 2
   upKickHitbox:
     head: 0
@@ -1944,6 +1944,8 @@ MonoBehaviour:
   enemyPlayer: {fileID: 3267743640789704827, guid: c5323318139c20442940e84b82dfc630, type: 3}
   animator: {fileID: 5361200534041497870, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   fightingCamera: {fileID: 9096632630280813122, guid: 89c452da849cda84489bc37e8a782689, type: 3}
+  guardSuccessStateName: Guard-success
+  guardSuccessAnimTimeoutFrames: 180
   downStartTrigger: Down-start
   downBoolParam: Down
   downReviveTrigger: Down-revive
@@ -1951,9 +1953,7 @@ MonoBehaviour:
   rebornStandUpFreezeFrames: 180
   hideOpponentDuringRebornFreeze: 1
   hideOpponentOnDualDownReborn: 1
-  enableRebornKnockback: 1
-  rebornKnockbackHorizontalSpeed: 99999
-  rebornKnockbackUpSpeed: 99999
+  enableRebornReturnToSpawn: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75
@@ -2153,7 +2153,7 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.4
+  m_Radius: 0.6
   m_Height: 1.78
   m_Direction: 1
   m_Center: {x: 0, y: 0.98, z: 0}
