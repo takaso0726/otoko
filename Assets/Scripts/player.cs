@@ -286,7 +286,7 @@ public class Player : MonoBehaviour
     [Header("アクション時間設定（フレーム：60フレーム=1秒）")]
     // ※パンチ／キック／上キック／下キックの拘束時間は、下の「攻撃ごとの設定」（各技のヘッダー）へ移動した。
     [SerializeField] int guardFrames = 30;    // 仁王立ちの拘束フレーム数
-    [SerializeField] int throwFrames = 90;    // 投げの拘束フレーム数
+    [SerializeField] int throwFrames = 90;    // 投げ動作（手を伸ばして掴みに行く）の受付フレーム数。掴み成立後の拘束は「上昇時間＋固定時間」で決まる
 
     //=====================================================
     // ★攻撃の種類ごとの攻撃力（Inspectorで個別に調整可能）
@@ -304,7 +304,8 @@ public class Player : MonoBehaviour
     //=====================================================
     // ★追加：投げ（掴み）仕様変更に伴う詳細設定
     //   掴み成立→(掴み状態中に脱出できなければ)→投げ飛ばし、という2段階の流れになる。
-    //   throwFramesは「掴んでから実際に投げ飛ばすまでの拘束時間」として引き続き使用する
+    //   ★変更：掴み成立後の拘束時間（掴んでから実際に投げ飛ばすまで）は「上昇時間(grabLiftFrames)＋固定時間(grabHoldFrames)」で決まる。
+    //   throwFramesは「手を伸ばして相手に触れるのを待つ時間（触れないまま終われば空振り）」としてのみ使う
     //   （Animatorの"Throw-start"モーションの長さと合わせること）。
     //=====================================================
     [Header("投げ（掴み）詳細設定")]
@@ -323,13 +324,6 @@ public class Player : MonoBehaviour
     [SerializeField] float grabFailHorizontalSpeed = 3f;
     [Tooltip("★追加：投げ不成立時に、お互いを後方へ吹き飛ばす上方向の初速。大きいほど放物線の弧が高くなる。")]
     [SerializeField] float grabFailUpSpeed = 3f;
-    [Tooltip("★追加：掴みが成立してから、掴みモーション(Throw-start)を再生し続ける時間。この時間が過ぎたらアニメーションを一時停止し、" +
-             "投げ成立(Throw-release)／投げ不成立(Throw-whiff)の瞬間まで掴んだポーズで止め続ける。" +
-             "※下のenableThrowStartPlayがONの時だけ使われる。OFFの時は、手が相手に接触した瞬間にアニメーションを即座に止める。")]
-    [SerializeField] int throwStartPlayFrames = 12;
-    [Tooltip("★追加：ONにすると、手が相手に接触してから上のthrowStartPlayFramesフレームだけ掴みモーションを再生し続け、その後に止める。" +
-             "OFF（既定）の時は、手が相手に接触した瞬間にアニメーションを即座に止める。")]
-    [SerializeField] bool enableThrowStartPlay = false;
     [Tooltip("★追加：掴んでいる間に方向入力（前／後）をした時は、拘束時間の終了を待たずに即座に投げ飛ばす。\n" +
              "投げ飛ばした後、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
              "※拘束時間の残りがこれより短ければ、残り時間のほうが使われる。")]
@@ -341,6 +335,17 @@ public class Player : MonoBehaviour
     [Tooltip("★追加：投げ動作の間、当たり判定をONにする部位。ここでONになった部位が相手の体に接触した瞬間に掴みが成立する。\n" +
              "既定は左手・左前腕。※投げ中にONになるコライダーは、すべて「掴みの接触」として扱われ、ダメージは発生しない。")]
     [SerializeField] HitboxSetting throwHitbox = new HitboxSetting { leftHand = true, leftForeArm = true };
+
+    [Header("掴み中の持ち上げ設定（掴まれた相手を上昇→固定）")]
+    [Tooltip("掴みが成立してから、相手を固定位置まで上昇させる時間のフレーム数（60F=1秒）。0なら成立した瞬間に固定位置へ移動する。")]
+    [SerializeField] int grabLiftFrames = 20;
+    [Tooltip("相手が固定位置に到達してから、その位置で固定し続けるフレーム数（60F=1秒）。\n" +
+             "※掴み拘束の全体の長さ ＝ 上昇時間(grabLiftFrames) ＋ この固定時間。この時間が終わると投げ飛ばし／投げ不成立の判定に入る。\n" +
+             "※掴まれた側が脱出に成功した場合は、この時間を待たずに解除される。")]
+    [SerializeField] int grabHoldFrames = 40;
+    [Tooltip("相手を固定する位置。掴んでいる側のルート位置からの相対位置で、掴んでいる側の向きに合わせて回転する（左右どちらを向いていても同じ見た目になる）。\n" +
+             "Z＝前方（向いている方向）へのズレ／Y＝高さ／X＝奥行き（通常は0）。")]
+    [SerializeField] Vector3 grabHoldOffset = new Vector3(0f, 2.5f, 0.5f);
 
     //=====================================================
     // ★ガード（仁王立ち）成功時の攻撃力上昇設定
@@ -1172,9 +1177,13 @@ public class Player : MonoBehaviour
     // ★追加：投げ（掴み）仕様変更用の相互参照・タイマー
     Player grabbedTarget;            // 自分が今掴んでいる相手（掴む側の時だけ使用。掴んでいなければnull）
     Player grabbingPlayer;           // 自分を今掴んでいる相手（掴まれる側の時だけ使用。掴まれていなければnull）
-    int grabHoldTimer;             // 掴み成立後、掴みモーションを再生し続ける残りフレーム数（0になったら一時停止）
-    bool grabHoldFrozen;             // 掴みモーションを一時停止中か（trueの間animator.speed=0）
     bool grabStickWasActive;         // 掴まれ中、前フレームでスティックが倒れていたか（押しっぱなしを連打扱いにしないための判定用）
+    // ★追加：掴まれて持ち上げられている間の状態（掴まれる側で使用）
+    bool isGrabLifted;               // 掴まれて持ち上げ中（上昇中～固定中）か。trueの間はRigidbodyをkinematicにして位置を直接制御する
+    bool grabSavedKinematic;         // 持ち上げ前のRigidbody.isKinematic（持ち上げ終了時に元へ戻す）
+    Vector3 grabLiftStartPos;        // 持ち上げ開始時（掴まれた瞬間）のワールド座標
+    int grabLiftElapsed;             // 持ち上げ開始からの経過フレーム数
+    int grabTotalFramesThisGrab;     // 掴む側：今回の掴み拘束の全フレーム数（上昇時間＋固定時間）
     int escapeTimer;               // 掴まれている間の、脱出に必要な残りフレーム数（0になったら脱出成功）
 
     int rebornCount = 1;             // 復活回数のカウント
@@ -2052,8 +2061,8 @@ public class Player : MonoBehaviour
             ApplyRebornReturnToSpawnToBoth();
         }
 
-        // ★追加：掴みポーズで止めている最中に、被弾やダウン等でThrow状態から外れた場合の保険として必ず再生を再開する
-        if (grabHoldFrozen && currentState != PlayerState.Throw) ResumeGrabHoldAnimation();
+        // ★追加：持ち上げ中に、何らかの理由でGrabbed状態から外れた場合の保険として、Rigidbodyを元に戻す
+        if (isGrabLifted && currentState != PlayerState.Grabbed) EndGrabLift();
 
         MaintainKankiChargeEffect(); // ★追加：漢気ゲージ1本以上の間、追従エフェクトを出し続ける
         if (!IsRebornFreezing)       // ★追加：復活後の停止中は、攻撃力上昇・ペナルティの残り時間も進めない
@@ -3050,8 +3059,7 @@ public class Player : MonoBehaviour
     {
         if (freezeAnimatorDuringHitStop && animator != null)
         {
-            // ★追加：掴みポーズで止めている最中は、ヒットストップが終わっても止めたままにする
-            animator.speed = grabHoldFrozen ? 0f : 1f;
+            animator.speed = 1f;
         }
 
         // ヒットストップで一瞬止めていたぶん、止まった直後に被弾アニメーションを「1回だけ」再生する。
@@ -4276,7 +4284,6 @@ public class Player : MonoBehaviour
         //   相手の体に触れた瞬間に掴みが成立する（相手側のOnTriggerEnter → OnGrabHitboxContact）。
         //   触れないまま投げ動作(throwFrames)が終われば空振りで、掴めなかった時と同じく何も起きずにIdleへ戻る。
         throwReaching = true;
-        grabHoldFrozen = false;
         EnableAttackHitboxes(throwHitbox, false); // 投げはヤンキー用P-Head一括追加の対象外（throwHitboxのheadで個別に設定）
         DLog($"[{PlayerName}] 投げ開始：投げの当たり判定設定の部位をON（接触した相手を掴む）");
     }
@@ -4309,27 +4316,15 @@ public class Player : MonoBehaviour
         // 手の当たり判定は役目を終えたのでOFFにする（以降の接触でダメージ判定へ流れないようにする）
         DisableAllHitboxes();
 
-        // 接触した瞬間から数えてthrowFrames後に投げ飛ばす（脱出判定の猶予もこの間）
-        stateTimer = throwFrames;
+        // 接触した瞬間から数えて「上昇時間＋固定時間」後に投げ飛ばす（脱出判定の猶予もこの間）
+        grabTotalFramesThisGrab = Mathf.Max(1, grabLiftFrames + grabHoldFrames);
+        stateTimer = grabTotalFramesThisGrab;
 
         target.transform.Translate(0f, 0f, -0.0025f); // 敵を少し引き寄せる（既存の演出を踏襲）
-        target.EnterGrabbed(this);                    // 相手を掴まれ状態へ移行させる（脱出タイマーは相手のHPから決まる）
+        target.EnterGrabbed(this);                    // 相手を掴まれ状態へ移行させる（脱出タイマーは相手のHPから決まる。持ち上げもここから始まる）
 
-        // ★アニメーションの止め方はInspectorのenableThrowStartPlayで切り替える。
-        //   止めたアニメーションは、投げ成立／不成立の瞬間にResumeGrabHoldAnimation()で再開される。
-        if (enableThrowStartPlay && throwStartPlayFrames > 0)
-        {
-            // ON：接触後throwStartPlayFramesフレームだけ再生を続け、その後に止める（TickBusyStateで残り時間を監視）
-            grabHoldTimer = throwStartPlayFrames;
-            grabHoldFrozen = false;
-        }
-        else
-        {
-            // OFF：接触した瞬間にアニメーションを止める
-            grabHoldTimer = 0;
-            grabHoldFrozen = true;
-            if (animator != null) animator.speed = 0f;
-        }
+        // ★変更：掴んだ時にアニメーションを止める処理（掴みポーズでの停止と、その再生時間のオン／オフ設定）は破棄した。
+        //   掴みモーションは止めず、そのまま再生され続ける。
     }
 
     // ★追加：外部（掴んでくる相手）から「今、掴まれる（投げられる）ことができる状態か」を問い合わせるための公開メソッド。
@@ -4366,6 +4361,7 @@ public class Player : MonoBehaviour
 
         currentState = PlayerState.Grabbed;
         grabbingPlayer = grabber;
+        BeginGrabLift();      // ★追加：掴んでいる間、相手（自分）を上昇させて固定位置に固定する準備をする
         escapeTimer = CalculateEscapeFrames();
         // 掴まれた瞬間にスティックを倒していても、それを「抵抗入力」とは数えない
         grabStickWasActive = Mathf.Abs(moveInput.x) >= moveInputThreshold
@@ -4382,17 +4378,18 @@ public class Player : MonoBehaviour
 
     // ★追加：掴んでいる側が「今この瞬間に投げを確定させられる」か。
     //   掴みが成立してからthrowInputStartDelayFramesフレーム以上経過していて、かつ方向入力をしている場合にtrue。
-    //   （掴み成立時にstateTimer=throwFramesへ設定しているので、経過フレーム = throwFrames - stateTimer）
+    //   （掴み成立時にstateTimer=grabTotalFramesThisGrab（上昇＋固定）へ設定しているので、経過フレーム = grabTotalFramesThisGrab - stateTimer）
     bool CanCommitThrowNow =>
         currentState == PlayerState.Throw && grabbedTarget != null
         && IsInputtingThrowDirection
-        && (throwFrames - stateTimer) >= throwInputStartDelayFrames;
+        && (grabTotalFramesThisGrab - stateTimer) >= throwInputStartDelayFrames;
 
     // ★追加：掴まれている間、毎フレーム呼ばれる。時間経過に加え、
     //   ボタン（既存の意図フラグ）かスティックの入力があるたびに追加で脱出時間を短縮する。
     void TickGrabbed()
     {
         escapeTimer -= frameStep;
+        TickGrabLift(); // ★追加：上昇→固定位置で固定
 
         // ★修正：スティックは「倒した瞬間」だけを入力として数える。
         //   以前は倒している間ずっと毎フレーム短縮されていたため、押しっぱなしで一瞬で脱出でき、
@@ -4422,6 +4419,7 @@ public class Player : MonoBehaviour
     void EscapeFromGrab()
     {
         DLog($"[{PlayerName}] 掴みから脱出成功！");
+        EndGrabLift(); // ★追加：持ち上げを解除（以降は重力で落下する）
 
         currentState = PlayerState.Idle;
         animator.SetTrigger("Grab-escape"); // ★要Animator追加（任意）：脱出演出用トリガー。未設定でも動作に支障はない
@@ -4446,7 +4444,6 @@ public class Player : MonoBehaviour
         isGuarding = false;
         canThrow = true;
         currentState = PlayerState.Idle;
-        ResumeGrabHoldAnimation();           // ★追加：止めていたアニメーションを再開してからトリガーを上げる（速度0のままだと遷移しないため）
         animator.SetTrigger("Throw-whiff"); // 投げ失敗（逃げられた）演出用トリガー
     }
 
@@ -4466,10 +4463,8 @@ public class Player : MonoBehaviour
             //   ダメージは発生させないが、お互いを相手から離れる方向へ放物線を描いて吹き飛ばす。
             DLog($"[{PlayerName}] 方向入力が無いまま拘束時間切れ。投げ不成立扱いで{grabbedTarget.PlayerName}と共に後方へ吹き飛ぶ");
 
-            // ★変更：止めていた掴みモーションを再開する（速度0のままだとThrow-whiffへ遷移できない）。
-            //   投げ失敗のトリガー"Throw-whiff"は、掴んでいた側・掴まれていた側とも
+            // 投げ失敗のトリガー"Throw-whiff"は、掴んでいた側・掴まれていた側とも
             //   PushBackFromGrabFailure()→LaunchByThrow()の中で上げる（二重にトリガーを立てて競合しないため）。
-            ResumeGrabHoldAnimation();
 
             grabbedTarget.ReleaseFromGrabWithoutThrow(this); // 相手側もGrabbedを終了させ、放物線で後方へ吹き飛ばす
             PushBackFromGrabFailure(grabbedTarget);          // 自分も相手から離れる方向へ放物線で後方へ吹き飛ぶ
@@ -4481,9 +4476,9 @@ public class Player : MonoBehaviour
         DLog($"[{PlayerName}] 投げ成立！{grabbedTarget.PlayerName}を投げ飛ばす");
         PlayActionSe(throwLaunchSe); // ★追加：相手を投げ飛ばした瞬間のSE
 
-        ResumeGrabHoldAnimation();            // ★追加：止めていた掴みモーションを再開してからトリガーを上げる
         animator.SetTrigger("Throw-release"); // 投げ成立時だけ上げる「投げ飛ばす」モーション用トリガー
 
+        grabbedTarget.EndGrabLift(); // ★追加：持ち上げを解除（kinematicを戻す）してから、ダメージと吹き飛ばしを与える
         grabbedTarget.damege(throwAtk); // ダメージは掴み成立時ではなく、実際に投げが決まった瞬間に与える
 
         Vector3 launchDir = GetThrowDirectionFromStick();
@@ -4576,6 +4571,8 @@ public class Player : MonoBehaviour
         //   投げ不成立の吹き飛び(PushBackFromGrabFailure)は引数省略＝0なので、やられ状態にはならない。
         pendingThrowStunFrames = stunAfterLanding;
 
+        EndGrabLift(); // ★追加：持ち上げ中だった場合は解除する（kinematicのままだと初速が効かないため）
+
         StopMoveAnimation();
         DisableAllHitboxes();
         isGuarding = false;
@@ -4609,12 +4606,53 @@ public class Player : MonoBehaviour
         autoFaceSign = flipped.z >= 0f ? 1f : -1f; // ★追加：反転後の向きをAutoFaceの確定方向にも反映（直後に元の向きへ戻されないように）
     }
 
-    // ★追加：掴みポーズで止めていたアニメーションを再開する。
-    //   animator.speedが0のままだとトリガーを上げても遷移しないため、Throw-release／Throw-whiffを上げる直前に必ず呼ぶ。
-    void ResumeGrabHoldAnimation()
+    // ★追加：掴まれた瞬間に、掴まれる側で呼ばれる。相手を持ち上げる（上昇→固定）ための準備をする。
+    //   Rigidbodyをkinematicにして、重力や衝突で動かされないまま位置を直接制御できるようにする。
+    //   （isKinematic=trueの間は速度を代入できないため、先に速度を0にしてから切り替える）
+    void BeginGrabLift()
     {
-        grabHoldFrozen = false;
-        if (animator != null && hitStopTimer <= 0) animator.speed = 1f; // ヒットストップ中ならEndHitStopが戻す
+        if (rb == null) return;
+
+        ZeroRigidbodyVelocity();
+        grabSavedKinematic = rb.isKinematic;
+        rb.isKinematic = true;
+
+        grabLiftStartPos = transform.position;
+        grabLiftElapsed = 0;
+        isGrabLifted = true;
+    }
+
+    // ★追加：掴まれている間、毎フレーム（TickGrabbed経由で）呼ばれる。
+    //   掴んでいる側のInspector設定（上昇フレーム数／固定位置）に従い、掴まれた位置から固定位置へ上昇させ、
+    //   到達後はその位置に固定し続ける。固定位置は「掴んでいる側のルート位置＋向きに合わせて回転したオフセット」。
+    void TickGrabLift()
+    {
+        if (!isGrabLifted || grabbingPlayer == null) return;
+
+        Player grabber = grabbingPlayer;
+        grabLiftElapsed += frameStep;
+
+        Vector3 holdPos = grabber.transform.position + grabber.transform.rotation * grabber.grabHoldOffset;
+        float t = grabber.grabLiftFrames <= 0 ? 1f : Mathf.Clamp01((float)grabLiftElapsed / grabber.grabLiftFrames);
+        transform.position = Vector3.Lerp(grabLiftStartPos, holdPos, t);
+    }
+
+    // ★追加：持ち上げを終了し、Rigidbodyを元の状態へ戻す（脱出・投げ飛ばし・吹き飛びの直前に呼ぶ）。
+    //   持ち上げ中でなければ何もしないので、何度呼んでも安全。
+    void EndGrabLift()
+    {
+        if (!isGrabLifted) return;
+        isGrabLifted = false;
+
+        if (rb != null)
+        {
+            rb.isKinematic = grabSavedKinematic;
+            ZeroRigidbodyVelocity();
+        }
+
+        // 空中まで持ち上げられていた場合は空中扱いにして、解除後の空中ジャンプを防ぐ（着地時はOnCollisionEnterでtrueに戻る）。
+        // ほとんど浮いていない場合は着地イベントが来ずfalseのままになる恐れがあるため、しきい値を設けている。
+        if (transform.position.y - grabLiftStartPos.y >= 0.1f) Jumpflag = false;
     }
 
     // ★追加：投げで吹き飛ばされた後、地面に着地した瞬間にOnCollisionEnterから呼ばれる。
@@ -4784,17 +4822,6 @@ public class Player : MonoBehaviour
         }
 
          TickAttackTiming();
-
-          // ★追加：掴み成立後、throwStartPlayFramesフレームだけ掴みモーションを再生したら、そのポーズで止める
-          if (currentState == PlayerState.Throw && grabbedTarget != null && !grabHoldFrozen)
-        {
-            grabHoldTimer -= frameStep;
-            if (grabHoldTimer <= 0)
-            {
-                grabHoldFrozen = true;
-                if (animator != null) animator.speed = 0f;
-            }
-        }
 
         // ★追加：掴んでいる間に方向入力（前／後）があったら、拘束時間の終了を待たずにその場で投げ飛ばす。
         //   以前は拘束時間が切れるまで投げが決まらず、その前に掴まれた側のHPで決まる脱出時間（特にHP満タン時は短い）が
