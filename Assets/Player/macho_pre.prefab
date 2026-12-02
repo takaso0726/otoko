@@ -1274,6 +1274,7 @@ MonoBehaviour:
   enableF4DebugKey: 1
   enableF5DebugKey: 1
   enableF6DebugKey: 1
+  f6GuardIntervalFrames: 120
   enableF7DebugKey: 1
   enableF8DebugKey: 1
   enableF10DebugKey: 1
@@ -1816,7 +1817,7 @@ Animator:
   m_GameObject: {fileID: 6870951646501443446}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 63a6a70f4d3dd0245bacec3fb2a4e837, type: 2}
+  m_Controller: {fileID: 9100000, guid: cb5395befc20a704bb1c49f98086e182, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0

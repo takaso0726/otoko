@@ -2455,7 +2455,7 @@ MonoBehaviour:
   player1SpawnPoint: {fileID: 1435874237}
   player2SpawnPoint: {fileID: 1195980007}
   fallbackPrefab: {fileID: 0}
-  debugPlayer1Prefab: {fileID: 6870951646501443446, guid: 85939d0e029da234bae56c6f4e7539cc, type: 3}
+  debugPlayer1Prefab: {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
   debugPlayer2Prefab: {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
   debugSpawnKey: 102
   gameMNG: {fileID: 0}

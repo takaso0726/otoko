@@ -1536,6 +1536,7 @@ MonoBehaviour:
   enableF4DebugKey: 1
   enableF5DebugKey: 1
   enableF6DebugKey: 1
+  f6GuardIntervalFrames: 120
   enableF7DebugKey: 1
   enableF8DebugKey: 1
   enableF10DebugKey: 1
@@ -1942,10 +1943,18 @@ MonoBehaviour:
   specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
   specialEffectOffset: {x: 0, y: 0, z: 0}
   specialEffectLifetime: 2.45
+  enableBananaKey: 1
+  bananaPrefab: {fileID: 0}
+  bananaPositionOffset: {x: 0, y: 0.2, z: 0}
+  bananaRotationOffset: {x: 0, y: 0, z: 0}
+  bananaScale: {x: 1, y: 1, z: 1}
+  bananaRemoveColliders: 1
   enemy: {fileID: 0}
   enemyPlayer: {fileID: 0}
   animator: {fileID: 5361200534041497870, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   fightingCamera: {fileID: 9096632630280813122, guid: 89c452da849cda84489bc37e8a782689, type: 3}
+  guardSuccessStateName: Guard-success
+  guardSuccessAnimTimeoutFrames: 180
   downStartTrigger: Down-start
   downBoolParam: Down
   downReviveTrigger: Down-revive
@@ -1953,9 +1962,7 @@ MonoBehaviour:
   rebornStandUpFreezeFrames: 180
   hideOpponentDuringRebornFreeze: 1
   hideOpponentOnDualDownReborn: 1
-  enableRebornKnockback: 1
-  rebornKnockbackHorizontalSpeed: 99999
-  rebornKnockbackUpSpeed: 99999
+  enableRebornReturnToSpawn: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75
@@ -2072,7 +2079,7 @@ Animator:
   m_GameObject: {fileID: 258853966309222975}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: ab2423cf5fdef08428cedfc88cea9665, type: 2}
+  m_Controller: {fileID: 0}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
