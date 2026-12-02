@@ -1107,7 +1107,7 @@ AnimatorStateMachine:
     m_Position: {x: 1650, y: 450, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -419967811768760964}
-    m_Position: {x: 1990, y: 1380, z: 0}
+    m_Position: {x: 1970, y: 1430, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -7680305721496695439}
     m_Position: {x: 1650, y: 1300, z: 0}
@@ -1679,7 +1679,7 @@ AnimatorController:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Macho Ver1.0001
+  m_Name: Macho Ver1.1
   serializedVersion: 5
   m_AnimatorParameters:
   - m_Name: Blend
