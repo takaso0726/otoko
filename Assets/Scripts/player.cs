@@ -73,6 +73,8 @@ public class Player : MonoBehaviour
     [SerializeField] bool enableF5DebugKey = false;
     [Tooltip("ONにすると、このキャラクターでF6キー（常時仁王立ちデバッグモード）が使えます。")]
     [SerializeField] bool enableF6DebugKey = false;
+    [Tooltip("F6デバッグ中、仁王立ちを開始してから次の仁王立ちを開始するまでの間隔（フレーム数、60F=1秒）。guardFrames（仁王立ちの長さ）より短い場合は、終わった直後にすぐ仁王立ちする。")]
+    [SerializeField, Range(1, 600)] int f6GuardIntervalFrames = 120;
     [Tooltip("ONにすると、このキャラクターでF7キー（漢気ゲージを満タンにする）が使えます。")]
     [SerializeField] bool enableF7DebugKey = false;
     [Tooltip("ONにすると、このキャラクターでF8キー（HPを最大値まで回復する）が使えます。")]
@@ -1104,6 +1106,7 @@ public class Player : MonoBehaviour
     int guardSuccessAnimStartFrame;  // Boolをtrueにした時のCurrentFrame（タイムアウト判定用）
     // ★追加：F6キーでON/OFFする、常時仁王立ちデバッグモードの現在の状態
     private bool debugAlwaysGuard = false;
+    private int debugGuardTimer = 0; // ★F6：次の仁王立ちまでの残りフレーム数
     bool rebornCamStarted;           // 根性復活のクローズアップカメラを開始済みか
 
     //=====================================================
@@ -2134,7 +2137,8 @@ public class Player : MonoBehaviour
             if (enableF6DebugKey)
             {
                 debugAlwaysGuard = !debugAlwaysGuard;
-                Debug.Log($"[{PlayerName}] [デバッグ]常時仁王立ちモード: {(debugAlwaysGuard ? "ON" : "OFF")}");
+                debugGuardTimer = 0; // ONにした直後に最初の仁王立ちをする
+                Debug.Log($"[{PlayerName}] [デバッグ]定期仁王立ちモード: {(debugAlwaysGuard ? "ON" : "OFF")}（間隔{f6GuardIntervalFrames}F）");
 
                 if (!debugAlwaysGuard)
                 {
@@ -2296,8 +2300,26 @@ public class Player : MonoBehaviour
         // ★追加：F6デバッグモードがONの間は、通常の入力処理を行わず毎フレーム強制的に仁王立ち状態を維持する
         if (debugAlwaysGuard)
         {
-            currentState = PlayerState.Guard;
-            isGuarding = true;
+            // ★変更：常時ではなく、f6GuardIntervalFramesごとに仁王立ちする（通常のEnterGuardを使うので、
+            //   ガード成功判定・アニメーション・エフェクトも通常どおり動く）。入力は受け付けない。
+            debugGuardTimer -= frameStep;
+            bool dbgFree = currentState == PlayerState.Idle
+                        || currentState == PlayerState.Move
+                        || currentState == PlayerState.Crouch;
+            if (dbgFree)
+            {
+                if (debugGuardTimer <= 0)
+                {
+                    EnterGuard();
+                    debugGuardTimer = f6GuardIntervalFrames;
+                }
+            }
+            else
+            {
+                // デバッグ用なので、受け止められなくてもガード失敗ペナルティは付けない
+                if (currentState == PlayerState.Guard) guardBlockedThisGuard = true;
+                TickBusyState(); // 仁王立ちの終了や、やられ状態の消化など
+            }
             ClearInputIntents();
             return;
         }
