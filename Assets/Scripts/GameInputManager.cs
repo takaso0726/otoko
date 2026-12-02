@@ -18,7 +18,7 @@ using UnityEngine.InputSystem.Users;
 //     操作デバイスだけを割り当て直す（新しいパッドでの自動参加はしない）
 //   ・【デバッグ】インゲーム画面で F9 を押すたびに、既存の1P/2Pを消して生成し直す
 //       セレクト画面でキャラを選択済み ... 選択したキャラで再生成
-//       未選択                         ... デバッグ用プレハブで生成（初回もF9で生成）
+//       未選択                         ... Inspector「デバッグ生成」で選んだキャラで生成（初回もF9で生成）
 //     （Editor / Development Build のみ有効）
 //
 // PlayerInputManager側の設定：
@@ -38,6 +38,19 @@ public class GameInputManager : MonoBehaviour
         public GameObject prefab;
     }
 
+    [Header("デバッグ生成（セレクト未選択時にキーで生成するキャラクター）")]
+    [Tooltip("デバッグ生成で選べる全キャラクターのプレハブ（PlayerInputが付いたもの）。\n" +
+             "全キャラをここに登録し、下の1P/2Pのドロップダウンで生成するキャラを選びます。")]
+    [SerializeField] GameObject[] debugCharacterPrefabs;
+    [Tooltip("1Pとして生成するキャラクター（上のリストから選択）。\n" +
+             "プレイ中に変更してから再生成キーを押すと反映されます。未登録の場合はfallbackPrefabを使用します。")]
+    [SerializeField, DebugCharacterSelect] int debugPlayer1Character = 0;
+    [Tooltip("2Pとして生成するキャラクター（上のリストから選択）。\n" +
+             "プレイ中に変更してから再生成キーを押すと反映されます。未登録の場合はfallbackPrefabを使用します。")]
+    [SerializeField, DebugCharacterSelect] int debugPlayer2Character = 0;
+    [Tooltip("デバッグ再生成を行うキー（押すたびに既存の1P/2Pを消して生成し直す）")]
+    [SerializeField] Key debugSpawnKey = Key.F9;
+
     [Header("キャラクター名→プレハブの対応表")]
     [SerializeField] CharacterPrefabEntry[] characterPrefabs;
 
@@ -47,14 +60,6 @@ public class GameInputManager : MonoBehaviour
 
     [Header("該当キャラが見つからなかった場合の保険（任意）")]
     [SerializeField] GameObject fallbackPrefab;
-
-    [Header("デバッグ生成（セレクト未選択時にキーで生成するプレハブ）")]
-    [Tooltip("1P用。空ならfallbackPrefabを使用します。")]
-    [SerializeField] GameObject debugPlayer1Prefab;
-    [Tooltip("2P用。空ならfallbackPrefabを使用します。")]
-    [SerializeField] GameObject debugPlayer2Prefab;
-    [Tooltip("デバッグ再生成を行うキー（押すたびに既存の1P/2Pを消して生成し直す）")]
-    [SerializeField] Key debugSpawnKey = Key.F9;
 
     [Header("シーン内の参照（空なら実行時に自動で探す）")]
     [Tooltip("HPバー・漢気ゲージを管理するGameMNG。空ならシーンから自動で探します。")]
@@ -166,20 +171,22 @@ public class GameInputManager : MonoBehaviour
         {
             Debug.Log("[GameInputManager] デバッグ生成を実行します。");
 
+            // Inspectorの「デバッグ生成」で選んだキャラクターを取得する
+            var debugPrefab1 = GetDebugPrefab(debugPlayer1Character, "1P");
+            var debugPrefab2 = GetDebugPrefab(debugPlayer2Character, "2P");
+
             Player1Instance = SpawnPrefab(
-                debugPlayer1Prefab != null ? debugPlayer1Prefab : fallbackPrefab,
+                debugPrefab1,
                 player1SpawnPoint, "1P", 0, player1ControlScheme, GetP1Devices());
 
             Player2Instance = SpawnPrefab(
-                debugPlayer2Prefab != null ? debugPlayer2Prefab : fallbackPrefab,
+                debugPrefab2,
                 player2SpawnPoint, "2P", 1, player2ControlScheme, GetP2Devices());
 
             // 結果画面で「勝者が使っていたキャラ」を出せるよう、実際に生成したキャラ名を記録する
             // （デバッグ生成ではセレクト結果が無いため、プレハブから逆引きする）
-            MatchCharacters.Player1Name =
-                ResolveCharacterName(debugPlayer1Prefab != null ? debugPlayer1Prefab : fallbackPrefab);
-            MatchCharacters.Player2Name =
-                ResolveCharacterName(debugPlayer2Prefab != null ? debugPlayer2Prefab : fallbackPrefab);
+            MatchCharacters.Player1Name = ResolveCharacterName(debugPrefab1);
+            MatchCharacters.Player2Name = ResolveCharacterName(debugPrefab2);
         }
         else
         {
@@ -348,6 +355,21 @@ public class GameInputManager : MonoBehaviour
         return pi.gameObject;
     }
 
+    // デバッグ生成用：debugCharacterPrefabsの番号からプレハブを取得する。
+    //   範囲外・未設定（空欄）の場合は警告を出してfallbackPrefabを返す。
+    GameObject GetDebugPrefab(int index, string label)
+    {
+        if (debugCharacterPrefabs != null && index >= 0 && index < debugCharacterPrefabs.Length
+            && debugCharacterPrefabs[index] != null)
+        {
+            return debugCharacterPrefabs[index];
+        }
+
+        Debug.LogWarning($"[GameInputManager] デバッグ生成：{label} に選択されたキャラクター（番号{index}）が" +
+                         "debugCharacterPrefabsに登録されていないため、fallbackPrefabを使用します。");
+        return fallbackPrefab;
+    }
+
     // プレハブからキャラ名を逆引きする（対応表に無ければプレハブ名を返す）
     string ResolveCharacterName(GameObject prefab)
     {
@@ -440,3 +462,50 @@ public static class MatchCharacters
     public static string Player1Name = "";
     public static string Player2Name = "";
 }
+
+/// <summary>
+/// GameInputManager のデバッグ生成で、生成するキャラクターを選ぶためのドロップダウン表示用の属性。
+/// int型のフィールドに付けると、同じコンポーネントの debugCharacterPrefabs に登録したプレハブ名から選べる。
+/// </summary>
+public class DebugCharacterSelectAttribute : PropertyAttribute { }
+
+#if UNITY_EDITOR
+[UnityEditor.CustomPropertyDrawer(typeof(DebugCharacterSelectAttribute))]
+public class DebugCharacterSelectDrawer : UnityEditor.PropertyDrawer
+{
+    public override void OnGUI(Rect position, UnityEditor.SerializedProperty property, GUIContent label)
+    {
+        if (property.propertyType != UnityEditor.SerializedPropertyType.Integer)
+        {
+            UnityEditor.EditorGUI.LabelField(position, label.text, "int型のフィールドにのみ使えます");
+            return;
+        }
+
+        var list = property.serializedObject.FindProperty("debugCharacterPrefabs");
+        if (list == null || !list.isArray || list.arraySize == 0)
+        {
+            UnityEditor.EditorGUI.LabelField(position, label, new GUIContent("（先に上のリストへキャラクターを登録してください）"));
+            return;
+        }
+
+        // 「番号: プレハブ名」の一覧を作る（"/"はメニューの階層区切りになるため全角に置き換える）
+        var options = new GUIContent[list.arraySize];
+        for (int i = 0; i < options.Length; i++)
+        {
+            var obj = list.GetArrayElementAtIndex(i).objectReferenceValue;
+            string prefabName = obj != null ? obj.name.Replace('/', '／') : "(未設定)";
+            options[i] = new GUIContent($"{i}: {prefabName}");
+        }
+
+        // リストを減らして範囲外になった場合は、実際に使われる値と表示が食い違わないよう範囲内へ丸める
+        int clamped = Mathf.Clamp(property.intValue, 0, options.Length - 1);
+        if (property.intValue != clamped) property.intValue = clamped;
+
+        UnityEditor.EditorGUI.BeginProperty(position, label, property);
+        UnityEditor.EditorGUI.BeginChangeCheck();
+        int selected = UnityEditor.EditorGUI.Popup(position, label, clamped, options);
+        if (UnityEditor.EditorGUI.EndChangeCheck()) property.intValue = selected;
+        UnityEditor.EditorGUI.EndProperty();
+    }
+}
+#endif
