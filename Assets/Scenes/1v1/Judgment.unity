@@ -438,9 +438,9 @@ MonoBehaviour:
   - characterName: Player2
     displayObject: {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
   - characterName: YANGKY
-    displayObject: {fileID: 8961988206862004714, guid: 588c7e50f2dc6734a9500b7ee0593095, type: 3}
+    displayObject: {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - characterName: MACHO
-    displayObject: {fileID: 1851683348964373382, guid: 3e4740023ebd16b448e0343c1f99043c, type: 3}
+    displayObject: {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
   - characterName: RIKISHI
     displayObject: {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
   winnerSpawnPoint: {fileID: 865107448}

@@ -1595,8 +1595,6 @@ MonoBehaviour:
   throwUpSpeed: 15
   grabFailHorizontalSpeed: 3
   grabFailUpSpeed: 3
-  throwStartPlayFrames: 12
-  enableThrowStartPlay: 0
   throwReleaseRecoveryFrames: 20
   throwInputStartDelayFrames: 10
   throwHitbox:
@@ -1614,6 +1612,9 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
+  grabLiftFrames: 20
+  grabHoldFrames: 40
+  grabHoldOffset: {x: 0, y: 2.5, z: 0.5}
   guardSuccessNextAttackMultiplier: 1.5
   guardSuccessMaxMultiplier: 0
   guardFailGaugeGainRate: 0.5
@@ -2079,7 +2080,7 @@ Animator:
   m_GameObject: {fileID: 258853966309222975}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 41f5630a3880a084b90951f77f957836, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
