@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
@@ -28,6 +28,8 @@ public class StageSelectController : MonoBehaviour
         [Tooltip("このステージのプレハブを出現させる位置用の空オブジェクト。未設定の場合はプレビューを表示しない（プレハブ未設定時はpreviewImageにフォールバック）。")]
         public Transform previewSpawnPoint;
         public string sceneName;      // このステージが決定された時に遷移するシーン名（Inspectorで設定）
+        [Tooltip("カーソルでこのステージを選んでいる間、下の「選択中ステージ画像」のImageに表示する画像。未設定ならそのImageは非表示になる。")]
+        public Sprite selectedSprite;
     }
 
     [Header("ステージ一覧（グリッド順）")]
@@ -42,6 +44,9 @@ public class StageSelectController : MonoBehaviour
     [SerializeField] GameObject readyMark;     // 決定後に表示する「READY」表示（Inspectorで非アクティブにしておく）
     [SerializeField] Image previewImage;       // 選択中ステージのプレビュー表示用UI Image（プレハブ未設定時のフォールバック）
     GameObject previewInstance;                // 現在出現中のプレビュー用プレハブ
+    [Tooltip("カーソルで選んでいるステージに合わせて画像が切り替わるUIのImage。各StageEntryのSelected Spriteが表示される。\n" +
+             "previewImage（プレハブ未設定時のフォールバック）とは別で、プレハブの有無に関係なく常に切り替わる。")]
+    [SerializeField] Image selectedStageImage;
     [SerializeField] float cursorMoveSpeed = 12f;
 
     [Header("SE")]
@@ -272,6 +277,9 @@ public class StageSelectController : MonoBehaviour
 
         var entry = stages[currentIndex];
 
+        // 選択中ステージの画像（selectedStageImage）を切り替える
+        UpdateSelectedStageImage(entry);
+
         // 前のプレビューを消す
         ClearPreviewInstance();
 
@@ -291,6 +299,15 @@ public class StageSelectController : MonoBehaviour
         previewImage.sprite = entry.preview;
         // preview未設定のステージの場合はImageを非表示にして「空の白い四角」が出ないようにする
         previewImage.enabled = entry.preview != null;
+    }
+
+    // カーソルで選んでいるステージのselectedSpriteを、selectedStageImageへ反映する。
+    // 画像が未設定のステージでは「空の白い四角」が出ないようImageを非表示にする。
+    void UpdateSelectedStageImage(StageEntry entry)
+    {
+        if (selectedStageImage == null) return;
+        selectedStageImage.sprite = entry.selectedSprite;
+        selectedStageImage.enabled = entry.selectedSprite != null;
     }
 
     void ClearPreviewInstance()
