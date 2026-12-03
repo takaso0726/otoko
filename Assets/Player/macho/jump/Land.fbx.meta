@@ -34,8 +34,8 @@ ModelImporter:
       name: Land
       takeName: mixamo.com
       internalID: -203655887218126122
-      firstFrame: 35
-      lastFrame: 71
+      firstFrame: 40
+      lastFrame: 55
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

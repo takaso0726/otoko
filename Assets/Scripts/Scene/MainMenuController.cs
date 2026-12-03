@@ -45,6 +45,10 @@ public class MainMenuController : MonoBehaviour
     [Header("終了確認ポップアップ（PC版）")]
     [SerializeField] QuitConfirmPopup quitPopup;
 
+    [Header("戻る（Bボタン／Esc）")]
+    [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン名。")]
+    [SerializeField] string backSceneFallback = "";
+
     int currentIndex;
     bool inputLocked;
     Coroutine glowPulseRoutine;
@@ -114,6 +118,13 @@ public class MainMenuController : MonoBehaviour
         if (inputLocked) return;
         if (items == null || items.Length == 0) return;
 
+        // Bボタン：一個前のシーンへ戻る（終了確認ポップアップが出ている間は無効）
+        if (ReadBack() && !(quitPopup != null && quitPopup.gameObject.activeInHierarchy))
+        {
+            GoBack();
+            return;
+        }
+
         int nav = ReadHorizontalNav();
         if (nav != 0)
         {
@@ -139,6 +150,28 @@ public class MainMenuController : MonoBehaviour
             if (Gamepad.current.dpad.left.wasPressedThisFrame || Gamepad.current.leftStick.left.wasPressedThisFrame) return -1;
         }
         return 0;
+    }
+
+    // Bボタン（ゲームパッドの東ボタン。Xbox系=B／PS系=○）。キーボードはEsc。
+    bool ReadBack()
+    {
+        return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+    }
+
+    // 一個前のシーンへ戻る。記録が無ければbackSceneFallbackを使う。
+    void GoBack()
+    {
+        string target = !string.IsNullOrEmpty(SceneHistory.PreviousSceneName) ? SceneHistory.PreviousSceneName : backSceneFallback;
+        if (string.IsNullOrEmpty(target))
+        {
+            Debug.LogWarning("[MainMenuController] 戻り先のシーンがありません（一個前のシーンが未記録で、backSceneFallbackも未設定です）。", this);
+            return;
+        }
+
+        idleShowcase?.NotifyInput();
+        inputLocked = true;
+        SceneManager.LoadScene(target);
     }
 
     bool ReadDecide()

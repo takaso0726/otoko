@@ -112,6 +112,9 @@ public class InGame1V1ResultController : MonoBehaviour
     [Tooltip("【テスト用】1か2を入れると、インゲームの結果に関係なくそのプレイヤーを勝者として扱う。0なら通常どおりMatchResult.LastWinner（GameMNGが書き込む対戦結果）を使う。")]
     [Range(0, 2)]
     [SerializeField] int debugForceWinner = 0;
+    [Tooltip("【テスト用】F9キーで出すキャラの名前（Winner Charactersのcharacter Nameと一致させる）。\n" +
+             "空欄なら、通常の勝者キャラ（Debug Force Winner／対戦結果）を出す。")]
+    [SerializeField] string debugF9CharacterName = "";
 
     [Header("設定")]
     [Tooltip("ONにすると、ひび割れは「パンチ／キックが実際に出るたびに1枚ずつ」表示され、直前の画像は消える。切り替わる間隔はPlayerの攻撃のクールダウン（Punch Miss Duration／Kick Miss Durationなど）に一致し、クールダウン中の連打は数えない。遷移に数えるのも攻撃が出た回数だけになる。\n" +
@@ -811,6 +814,12 @@ public class InGame1V1ResultController : MonoBehaviour
 
     void Update()
     {
+        // 【テスト用】F9キーで、設定したキャラを出現させる
+        if (Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame)
+        {
+            ShowDebugCharacter();
+        }
+
         if (!menuOpen || isTransitioning) return;
 
         // メニューを開いたフレームは入力を受け付けない（開いた攻撃ボタンがそのまま決定にならないように）
@@ -993,10 +1002,11 @@ public class InGame1V1ResultController : MonoBehaviour
 
     // 勝者が使っていたキャラを、拡大しながら出現させる。
     // 勝者が決まっていない（引き分け／未設定）場合は何も出さない。
-    IEnumerator ShowWinnerCharacter()
+    IEnumerator ShowWinnerCharacter(string overrideCharacterName = null, bool skipDelay = false)
     {
+        bool isOverride = !string.IsNullOrEmpty(overrideCharacterName);
         int winner = GetWinnerPlayer();
-        if (winner != 1 && winner != 2)
+        if (!isOverride && winner != 1 && winner != 2)
         {
             Debug.LogWarning($"[InGame1V1ResultController] 勝者が未設定（MatchResult.LastWinner={MatchResult.LastWinner}）のため、キャラを出しません。" +
                              "InGame1v1シーンを経由せずにこの画面を直接再生していないか確認してください。" +
@@ -1004,7 +1014,7 @@ public class InGame1V1ResultController : MonoBehaviour
             yield break;
         }
 
-        string characterName = GetWinnerCharacterName();
+        string characterName = isOverride ? overrideCharacterName : GetWinnerCharacterName();
         GameObject source = FindWinnerDisplay(characterName);
         Debug.Log($"[InGame1V1ResultController] 勝者={winner}P / キャラ名='{characterName}' / 表示対象={(source != null ? source.name : "なし")}");
 
@@ -1016,7 +1026,7 @@ public class InGame1V1ResultController : MonoBehaviour
             yield break;
         }
 
-        if (winnerAppearDelay > 0f) yield return new WaitForSeconds(winnerAppearDelay);
+        if (!skipDelay && winnerAppearDelay > 0f) yield return new WaitForSeconds(winnerAppearDelay);
 
         GameObject target;
         Vector3 baseScale;
@@ -1063,6 +1073,34 @@ public class InGame1V1ResultController : MonoBehaviour
         }
 
         tr.localScale = baseScale;
+    }
+
+    // 【テスト用】F9キー：今出ているキャラを消して、設定したキャラ（Debug F9 Character Name。空なら通常の勝者キャラ）を出す。
+    void ShowDebugCharacter()
+    {
+        if (winnerRoutine != null) { StopCoroutine(winnerRoutine); winnerRoutine = null; }
+
+        if (winnerInstance != null)
+        {
+            Destroy(winnerInstance);
+            winnerInstance = null;
+        }
+        if (winnerCharacters != null)
+        {
+            foreach (var entry in winnerCharacters)
+            {
+                if (entry == null || entry.displayObject == null) continue;
+                if (entry.displayObject.scene.IsValid())
+                {
+                    entry.displayObject.transform.localScale = sceneDisplayBaseScales.TryGetValue(entry.displayObject, out var sc) ? sc : entry.displayObject.transform.localScale;
+                    entry.displayObject.SetActive(false);
+                }
+            }
+        }
+        if (fallbackWinnerDisplay != null && fallbackWinnerDisplay.scene.IsValid())
+            fallbackWinnerDisplay.SetActive(false);
+
+        winnerRoutine = StartCoroutine(ShowWinnerCharacter(debugF9CharacterName, true));
     }
 
     // 指定秒数が経ったら、TMPテキストを非表示にする。

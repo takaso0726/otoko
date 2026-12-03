@@ -1014,6 +1014,7 @@ MonoBehaviour:
   decideSE: {fileID: 8300000, guid: 43301a7900b4a194185c4ebf8caac99b, type: 3}
   idleShowcase: {fileID: 0}
   quitPopup: {fileID: 0}
+  backSceneFallback: Title
 --- !u!212 &1160619188
 SpriteRenderer:
   serializedVersion: 2

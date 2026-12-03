@@ -272,26 +272,6 @@ public class Player : MonoBehaviour
     public bool Jumpflag = true;
 
     //=====================================================
-    // ★追加：着地アニメーション設定（高さ判定）
-    //   地面に接触する前に、一定の高さまで下降してきた時点でLandを再生する。
-    //=====================================================
-    [Header("着地アニメーション設定")]
-    [Tooltip("ON：地面に触れる前に、一定の高さまで下降してきた時点でLandを再生する")]
-    [SerializeField] bool landByHeight = true;
-    [Tooltip("地面からこの高さ以下まで下降してきたらLandを再生する")]
-    [SerializeField] float landTriggerHeight = 0.5f;
-    [Tooltip("地面のY座標")]
-    [SerializeField] float groundY = 0f;
-    [Tooltip("これより小さい垂直速度なら下降中とみなす（0だと接地中の微小な揺れで誤爆するため少しマイナスにする）")]
-    [SerializeField] float landFallSpeedThreshold = -0.1f;
-
-    [Tooltip("着地（地面に接触）してから、Land(Bool)をtrueのまま保つ秒数。この時間が過ぎるとfalseに戻る。")]
-    [SerializeField] float landBoolHoldSeconds = 0.3f;
-
-    private bool landTriggeredInAir = false; // この落下で既にLandをtrueにしたか
-    private float landBoolOffTime = -1f;     // Land(Bool)をfalseへ戻す時刻（-1=予約なし）
-
-    //=====================================================
     // ★体力・攻撃力・状態
     //=====================================================
     [Header("ステータス")]
@@ -1182,6 +1162,13 @@ public class Player : MonoBehaviour
     bool downWasDual;                                                                   // 今回のダウン中に、一度でも同時ダウン（両者HP0）になったか
     readonly System.Collections.Generic.List<UnityEngine.Renderer> hiddenOpponentRenderers
         = new System.Collections.Generic.List<UnityEngine.Renderer>();                  // 復活停止中に非表示にしている相手のRenderer
+
+    [Header("ダウン中の相手の非表示")]
+    [Tooltip("ONにすると、自分がダウン中（根性復活チャレンジ中）の間、相手キャラクターを完全に非表示にする。\n" +
+             "ダウン時のクローズアップカメラに相手が被るのを防ぐ。復活・死亡・同時ダウンになると再表示される。")]
+    [SerializeField] bool hideOpponentWhileDown = true;
+    readonly System.Collections.Generic.List<UnityEngine.Renderer> downHiddenOpponentRenderers
+        = new System.Collections.Generic.List<UnityEngine.Renderer>();   // ダウン中に非表示にしている相手のRenderer
 
     [Header("同時ダウン時のUI（P1・P2の両方がダウンした時）")]
     [Tooltip("同時ダウン中は、カメラの引き（クローズアップ）をせず通常カメラのままにし、\n" +
@@ -2074,6 +2061,9 @@ public class Player : MonoBehaviour
         // ★追加：復活後の停止が終わったら、非表示にしていた相手を再表示する
         if (hiddenOpponentRenderers.Count > 0 && !IsRebornFreezing) ShowOpponentAfterReborn();
 
+        // ★追加：自分がダウン中の間、相手を非表示にする（ダウンが終われば再表示する）
+        UpdateOpponentHideWhileDown();
+
         // ★変更：復活後の停止が終わった瞬間に、お互いをスポーン位置へ戻す（以前はノックバックで距離を離していた）
         if (pendingRebornReturnToSpawn && !IsRebornFreezing)
         {
@@ -2106,7 +2096,6 @@ public class Player : MonoBehaviour
         }
         // ★追加：空中（ジャンプ／空中パンチ）の間だけ本体コライダーを上書きする（着地で立ち／しゃがみの値へ戻す）
         SyncAirCollider();
-        CheckLandByHeight(); // ★追加：一定の高さまで下降してきたらLandを再生する
 
         // F2キーで漢気ゲージ専用デバッグログのON/OFFを切り替える（対象キャラクターはenableF2DebugKeyで選択）
         if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
@@ -3890,46 +3879,6 @@ public class Player : MonoBehaviour
         currentState = PlayerState.Idle;
     }
 
-    // ★追加：Rigidbodyの垂直速度（Unityバージョン差を吸収）
-    float GetVerticalVelocity()
-    {
-        if (rb == null) return 0f;
-#if UNITY_6000_0_OR_NEWER
-        return rb.linearVelocity.y;
-#else
-        return rb.velocity.y;
-#endif
-    }
-
-    // ★追加：空中で、地面から一定の高さ以下かつ下降中になった瞬間にLandを再生する
-    void CheckLandByHeight()
-    {
-        if (animator == null || rb == null) return;
-
-        // 着地後、一定時間たったらLand(Bool)をfalseへ戻す
-        if (landBoolOffTime >= 0f && Jumpflag && Time.time >= landBoolOffTime)
-        {
-            animator.SetBool("Land", false);
-            landBoolOffTime = -1f;
-        }
-
-        if (!landByHeight) return;
-
-        if (Jumpflag) { landTriggeredInAir = false; return; } // 接地中は対象外
-        if (landTriggeredInAir) return;                       // この落下では再生済み
-        if (rb.isKinematic) return;                           // 掴まれ持ち上げ中など
-
-        // OnCollisionEnterの着地アニメ対象外と同じ条件（投げ飛ばしはThrown-landが担当）
-        if (currentState == PlayerState.Thrown || currentState == PlayerState.Grabbed
-            || currentState == PlayerState.KnockedDown || currentState == PlayerState.Dead) return;
-
-        if (GetVerticalVelocity() >= landFallSpeedThreshold) return;      // 下降中のみ
-        if (transform.position.y - groundY > landTriggerHeight) return;   // まだ高い
-
-        animator.SetBool("Land", true); // ★Trigger→Bool：着地アニメーション中はtrueを保つ
-        landTriggeredInAir = true;
-    }
-
     // ジャンプ処理。アニメーション再生とRigidbodyへの力の付与を行う
     void DoJump()
     {
@@ -3937,9 +3886,7 @@ public class Player : MonoBehaviour
         //   ジャンプよりも移動が優先されているように見えてしまう不具合を解消する。
         StopMoveAnimation();
 
-        animator.SetBool("Land", false); // ★変更：前回のLand(Bool)が残っていた場合に、ジャンプ中に着地アニメへ入らないよう戻す
-        landBoolOffTime = -1f;
-        landTriggeredInAir = false;      // ★追加：高さ判定の着地再生フラグもリセット
+        animator.ResetTrigger("Land"); // ★追加：前回の着地フラグが未消費で残っていた場合に、次の着地で誤再生しないよう消す
         animator.SetTrigger("Jump");
         PlayActionSe(jumpSe);
         jumpLandSeArmed = true; // ★追加：次に着地した時に着地SEを鳴らす
@@ -5145,6 +5092,59 @@ public class Player : MonoBehaviour
         hiddenOpponentRenderers.Clear();
     }
 
+    // ★追加：自分がダウン中の間、相手を完全に非表示にする。毎フレームUpdateの先頭から呼ぶ。
+    //   ・対象：自分がKnockedDown（根性復活チャレンジ中）で、同時ダウンではない時
+    //   ・同時ダウン／復活／死亡になったら再表示する
+    void UpdateOpponentHideWhileDown()
+    {
+        bool wantHide = hideOpponentWhileDown && !isResultMode
+                        && currentState == PlayerState.KnockedDown && !IsDualKnockedDown();
+
+        if (wantHide)
+        {
+            if (downHiddenOpponentRenderers.Count > 0) return; // すでに隠している
+
+            Component opponent = enemyPlayer != null ? (Component)enemyPlayer : (Component)enemy;
+            if (opponent == null) return;
+
+            foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
+            {
+                if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
+                r.enabled = false;
+                downHiddenOpponentRenderers.Add(r);
+            }
+            return;
+        }
+
+        if (downHiddenOpponentRenderers.Count == 0) return;
+
+        // 復活直後の停止中は、復活後の非表示処理に引き継ぐ（停止が終わるまで相手を映さない）
+        if (IsRebornFreezing && hideOpponentDuringRebornFreeze && hiddenOpponentRenderers.Count == 0)
+        {
+            hiddenOpponentRenderers.AddRange(downHiddenOpponentRenderers);
+            downHiddenOpponentRenderers.Clear();
+            return;
+        }
+
+        ShowOpponentAfterDown();
+    }
+
+    // ★追加：ダウン中に非表示にしていた相手のRendererを元に戻す。
+    void ShowOpponentAfterDown()
+    {
+        foreach (UnityEngine.Renderer r in downHiddenOpponentRenderers)
+        {
+            if (r != null) r.enabled = true;
+        }
+        downHiddenOpponentRenderers.Clear();
+    }
+
+    // 自分が無効化／破棄された時に、相手が消えたままにならないよう元に戻す。
+    void OnDisable()
+    {
+        ShowOpponentAfterDown();
+    }
+
     // ★追加：復活の瞬間から rebornStandUpFreezeFrames の間、自分・相手ともに動けなくする。
     //   動作の途中だった相手の攻撃は、当たり判定を消して待機に戻す（止まったまま当たり判定が残らないように）。
     void StartRebornFreeze(bool hideOpponent)
@@ -5524,18 +5524,10 @@ public class Player : MonoBehaviour
             else if (wasAirborne && animator != null
                      && currentState != PlayerState.KnockedDown && currentState != PlayerState.Dead)
             {
-                animator.SetBool("Land", true); // ★変更：Trigger→Bool（高さ判定で既にtrueでも問題なし）
-                landBoolOffTime = Time.time + landBoolHoldSeconds; // 着地後、この時間たったらfalseへ戻す
+                animator.SetTrigger("Land"); // ★要Animator追加：Triggerパラメータ"Land"
                 if (playLandSe) PlayActionSe(landSe); // ★追加：ジャンプ着地SE
-                DLog($"[{PlayerName}] 着地：Landをtrueにしました");
+                DLog($"[{PlayerName}] 着地：Landフラグを立てました");
             }
-            else if (landTriggeredInAir && animator != null)
-            {
-                // 投げ飛ばし・ダウン中などLandを使わない着地では、立てていたLandをfalseへ戻す
-                animator.SetBool("Land", false);
-                landBoolOffTime = -1f;
-            }
-            landTriggeredInAir = false; // ★追加：次の落下に備えてリセット
         }
     }
 
