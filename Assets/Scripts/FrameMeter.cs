@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -25,6 +25,8 @@ public class FrameMeter : MonoBehaviour
 
     [Header("表示設定")]
     public bool visible = true;
+    [Tooltip("ONにすると、対戦開始時はフレームメーターを非表示にする（F11キーで表示できる）")]
+    public bool hideOnStart = true;
     [Tooltip("0=非表示 1=小 2=中 3=大。F11で切り替え")]
     [Range(0, 3)] public int sizeLevel = 2;
     public float[] sizeScales = { 0f, 0.5f, 0.75f, 1f }; // 各段階の倍率（大＝Inspectorの値そのまま）
@@ -70,6 +72,16 @@ public class FrameMeter : MonoBehaviour
     int lastFrame = -1;
     int idleCount;
     GUIStyle style;
+
+    // 対戦開始時はフレームメーターを消しておく（F11で 非表示→大→中→小 と切り替え）
+    void Awake()
+    {
+        if (hideOnStart)
+        {
+            sizeLevel = 0;
+            visible = false;
+        }
+    }
 
     void Update()
     {
