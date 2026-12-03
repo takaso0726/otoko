@@ -993,7 +993,7 @@ MonoBehaviour:
     glowOutline: {fileID: 656065941}
   - label: CPU
     anchor: {fileID: 474098733}
-    sceneToLoad: SFC
+    sceneToLoad: SelectCPU
     glowOutline: {fileID: 1945320399}
   - label: O.I
     anchor: {fileID: 1140418622}
