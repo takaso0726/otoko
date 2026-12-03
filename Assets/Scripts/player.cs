@@ -272,6 +272,26 @@ public class Player : MonoBehaviour
     public bool Jumpflag = true;
 
     //=====================================================
+    // ★追加：着地アニメーション設定（高さ判定）
+    //   地面に接触する前に、一定の高さまで下降してきた時点でLandを再生する。
+    //=====================================================
+    [Header("着地アニメーション設定")]
+    [Tooltip("ON：地面に触れる前に、一定の高さまで下降してきた時点でLandを再生する")]
+    [SerializeField] bool landByHeight = true;
+    [Tooltip("地面からこの高さ以下まで下降してきたらLandを再生する")]
+    [SerializeField] float landTriggerHeight = 0.5f;
+    [Tooltip("地面のY座標")]
+    [SerializeField] float groundY = 0f;
+    [Tooltip("これより小さい垂直速度なら下降中とみなす（0だと接地中の微小な揺れで誤爆するため少しマイナスにする）")]
+    [SerializeField] float landFallSpeedThreshold = -0.1f;
+
+    [Tooltip("着地（地面に接触）してから、Land(Bool)をtrueのまま保つ秒数。この時間が過ぎるとfalseに戻る。")]
+    [SerializeField] float landBoolHoldSeconds = 0.3f;
+
+    private bool landTriggeredInAir = false; // この落下で既にLandをtrueにしたか
+    private float landBoolOffTime = -1f;     // Land(Bool)をfalseへ戻す時刻（-1=予約なし）
+
+    //=====================================================
     // ★体力・攻撃力・状態
     //=====================================================
     [Header("ステータス")]
@@ -2086,6 +2106,7 @@ public class Player : MonoBehaviour
         }
         // ★追加：空中（ジャンプ／空中パンチ）の間だけ本体コライダーを上書きする（着地で立ち／しゃがみの値へ戻す）
         SyncAirCollider();
+        CheckLandByHeight(); // ★追加：一定の高さまで下降してきたらLandを再生する
 
         // F2キーで漢気ゲージ専用デバッグログのON/OFFを切り替える（対象キャラクターはenableF2DebugKeyで選択）
         if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
@@ -3869,6 +3890,46 @@ public class Player : MonoBehaviour
         currentState = PlayerState.Idle;
     }
 
+    // ★追加：Rigidbodyの垂直速度（Unityバージョン差を吸収）
+    float GetVerticalVelocity()
+    {
+        if (rb == null) return 0f;
+#if UNITY_6000_0_OR_NEWER
+        return rb.linearVelocity.y;
+#else
+        return rb.velocity.y;
+#endif
+    }
+
+    // ★追加：空中で、地面から一定の高さ以下かつ下降中になった瞬間にLandを再生する
+    void CheckLandByHeight()
+    {
+        if (animator == null || rb == null) return;
+
+        // 着地後、一定時間たったらLand(Bool)をfalseへ戻す
+        if (landBoolOffTime >= 0f && Jumpflag && Time.time >= landBoolOffTime)
+        {
+            animator.SetBool("Land", false);
+            landBoolOffTime = -1f;
+        }
+
+        if (!landByHeight) return;
+
+        if (Jumpflag) { landTriggeredInAir = false; return; } // 接地中は対象外
+        if (landTriggeredInAir) return;                       // この落下では再生済み
+        if (rb.isKinematic) return;                           // 掴まれ持ち上げ中など
+
+        // OnCollisionEnterの着地アニメ対象外と同じ条件（投げ飛ばしはThrown-landが担当）
+        if (currentState == PlayerState.Thrown || currentState == PlayerState.Grabbed
+            || currentState == PlayerState.KnockedDown || currentState == PlayerState.Dead) return;
+
+        if (GetVerticalVelocity() >= landFallSpeedThreshold) return;      // 下降中のみ
+        if (transform.position.y - groundY > landTriggerHeight) return;   // まだ高い
+
+        animator.SetBool("Land", true); // ★Trigger→Bool：着地アニメーション中はtrueを保つ
+        landTriggeredInAir = true;
+    }
+
     // ジャンプ処理。アニメーション再生とRigidbodyへの力の付与を行う
     void DoJump()
     {
@@ -3876,7 +3937,9 @@ public class Player : MonoBehaviour
         //   ジャンプよりも移動が優先されているように見えてしまう不具合を解消する。
         StopMoveAnimation();
 
-        animator.ResetTrigger("Land"); // ★追加：前回の着地フラグが未消費で残っていた場合に、次の着地で誤再生しないよう消す
+        animator.SetBool("Land", false); // ★変更：前回のLand(Bool)が残っていた場合に、ジャンプ中に着地アニメへ入らないよう戻す
+        landBoolOffTime = -1f;
+        landTriggeredInAir = false;      // ★追加：高さ判定の着地再生フラグもリセット
         animator.SetTrigger("Jump");
         PlayActionSe(jumpSe);
         jumpLandSeArmed = true; // ★追加：次に着地した時に着地SEを鳴らす
@@ -5461,10 +5524,18 @@ public class Player : MonoBehaviour
             else if (wasAirborne && animator != null
                      && currentState != PlayerState.KnockedDown && currentState != PlayerState.Dead)
             {
-                animator.SetTrigger("Land"); // ★要Animator追加：Triggerパラメータ"Land"
+                animator.SetBool("Land", true); // ★変更：Trigger→Bool（高さ判定で既にtrueでも問題なし）
+                landBoolOffTime = Time.time + landBoolHoldSeconds; // 着地後、この時間たったらfalseへ戻す
                 if (playLandSe) PlayActionSe(landSe); // ★追加：ジャンプ着地SE
-                DLog($"[{PlayerName}] 着地：Landフラグを立てました");
+                DLog($"[{PlayerName}] 着地：Landをtrueにしました");
             }
+            else if (landTriggeredInAir && animator != null)
+            {
+                // 投げ飛ばし・ダウン中などLandを使わない着地では、立てていたLandをfalseへ戻す
+                animator.SetBool("Land", false);
+                landBoolOffTime = -1f;
+            }
+            landTriggeredInAir = false; // ★追加：次の落下に備えてリセット
         }
     }
 
