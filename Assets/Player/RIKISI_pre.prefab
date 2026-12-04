@@ -1753,19 +1753,19 @@ MonoBehaviour:
     startupFrames: 20
     activeFrames: 15
   flyingKickTiming:
-    startupFrames: 2
-    activeFrames: 30
+    startupFrames: 10
+    activeFrames: 20
   kickTiming:
     startupFrames: 0
     activeFrames: 4
   upKickTiming:
-    startupFrames: 26
-    activeFrames: 10
+    startupFrames: 17
+    activeFrames: 8
   downKickTiming:
     startupFrames: 0
     activeFrames: 4
   upPunchTiming:
-    startupFrames: 10
+    startupFrames: 5
     activeFrames: 5
   downPunchTiming:
     startupFrames: 0
