@@ -54,15 +54,878 @@ public class Player : MonoBehaviour
     }
 
     //=====================================================
-    // ★デバッグ
+    // ★Inspector設定項目（カテゴリ別まとめ）
+    //   Unityのインスペクターは「宣言した順」に項目を表示するため、
+    //   設定項目（public／[SerializeField]）をここに種類ごとにまとめている。
+    //   見出しは「【カテゴリ】項目名」の形式。パンチはパンチ、キックはキック、…と同じ種類を隣り合わせにしている。
+    //   ※変数名・型・初期値は変更していないので、保存済みのシーン／Prefabの設定値はそのまま引き継がれる。
+    //   新しい設定項目を追加する時は、該当するカテゴリの末尾に追加すること。
+    //
+    //   カテゴリ一覧：
+    //      1. 【基本】名前・参照
+    //      2. 【ステータス】体力・攻撃力・状態
+    //      3. 【移動・入力】移動・向き・スティック入力・移動範囲・押しのけ
+    //      4. 【ジャンプ・しゃがみ】ジャンプ・コライダー変化
+    //      5. 【攻撃共通】空振り・行動SE共通
+    //      6. 【パンチ】通常・空中・上・下・シャガミ
+    //      7. 【キック】通常・上・下
+    //      8. 【必殺技】発動条件・攻撃判定・演出
+    //      9. 【キャラ固有】ヤンキー頭・力士体
+    //     10. 【投げ】投げ・掴み・脱出
+    //     11. 【ガード】仁王立ち
+    //     12. 【被弾】ヒットストップ・やられ・被弾エフェクト
+    //     13. 【ダウン・復活】根性復活・ダウン中の演出
+    //     14. 【漢気ゲージ】ゲージ・充填エフェクト・漢気復活
+    //     15. 【UI表示】連打・復活制限時間の画面表示
+    //     16. 【リザルト】リザルト画面モード
+    //     17. 【おまけ】バナナ
+    //     18. 【デバッグ】ログ・Fキー・ダミー・矢印キー
     //=====================================================
-    [Header("デバッグ設定")]
+
+    //=====================================================
+    // ■ 01 【基本】名前・参照
+    //=====================================================
+    [Space(16)]
+    [Header("【基本】名前・タグ")]
+    public string PlayerName;
+    public string PLayerTagName;
+
+    [Header("【基本】参照（敵・Animator・カメラ）")]
+    public Enemy enemy;                              // 対戦相手（敵）
+    public Player enemyPlayer;
+    public Animator animator;                         // プレイヤーのAnimator
+    public FightingCameraController fightingCamera;   // 演出用カメラ
+
+    //=====================================================
+    // ■ 02 【ステータス】体力・攻撃力・状態
+    //=====================================================
+    [Space(16)]
+    [Header("【ステータス】体力・攻撃力・状態")]
+    public int HP = 100;                     // 体力（現在値）
+    public int maxHP = 100;                  // 体力の最大値（F8での全回復・復活時の回復割合の基準になる）
+    public int atk = 10;                     // 現在の攻撃力（直近に出した攻撃の種類・漢気ゲージ・ガード成功で自動計算される。Inspectorの値は初期表示用）
+    public Player.Status Player_status;        // 外部から参照される、プレイヤーの現在の大まかな状態
+
+    //=====================================================
+    // ■ 03 【移動・入力】移動・向き・スティック入力・移動範囲・押しのけ
+    //=====================================================
+    [Space(16)]
+    [Header("【移動・入力】移動速度")]
+    public float moveSpeed = 3f;             // 移動速度
+    public float turnSpeed = 15f;            // 向きを変える速さ
+
+    // ★追加：実際の移動速度（moveSpeed）もアナログ入力量に応じて可変にするための倍率設定。
+    //   スティックを軽く倒した時にmoveSpeedが0近くまで下がってしまうと「動いていないように見える」ため、
+    //   最低でもmoveSpeedのminMoveSpeedRatio倍は出るようにし、最大までいくとmoveSpeedそのまま(=1.0倍)にする。
+    [SerializeField] [Range(0f, 1f)] float minMoveSpeedRatio = 0.4f; // 入力が最小(閾値ギリギリ)の時のmoveSpeedに対する割合
+
+    [Header("【移動・入力】入力しきい値（スティックの倒し具合）")]
+    [SerializeField] float moveInputThreshold = 0.03f;    // 左右移動と判定するスティックの入力量
+    [SerializeField] float crouchInputThreshold = -0.43f; // しゃがみ／下キックと判定するスティックの下入力量
+    [SerializeField] float upKickInputThreshold = 0.25f;  // 上キックと判定するスティックの上入力量
+    [SerializeField] float upPunchInputThreshold = 0.25f;    // 上パンチと判定するスティックの上入力量
+    [Tooltip("下パンチと判定するスティックの下入力量。この値以下、かつcrouchInputThresholdより上（しゃがむ手前）の入力で下パンチが出る。しゃがみ入力まで倒すとシャガミパンチになる。")]
+    [SerializeField] float downPunchInputThreshold = -0.2f;
+
+    // ★追加：前進／後退アニメーション（frontMove / BackMove）の再生速度を、
+    //   スティックの倒し具合（moveInput.xの絶対値）に応じて変化させるための範囲設定。
+    //   Animator側で"MoveSpeedMultiplier"という名前のFloatパラメータを作成し、
+    //   frontMove/BackMoveステートのSpeedにこのパラメータを乗算設定しておくこと（設定方法は後述）。
+    [Header("【移動・入力】移動アニメ速度")]
+    [SerializeField] float minMoveAnimSpeed = 0.4f;  // スティックを少しだけ倒した時の再生速度倍率
+    [SerializeField] float maxMoveAnimSpeed = 1.4f;  // スティックを最大まで倒した時の再生速度倍率
+
+    //=====================================================
+    // ★追加：自動向き合い設定
+    //   相手（対人戦はenemyPlayer／対CPU戦はenemy）の方向へ、常に自動で向きを変える。
+    //   ONの間は「移動方向を向く」処理を行わないため、後退する時も相手の方を向いたまま下がる。
+    //   向きはZ軸（P1/P2の間合いが変化する軸）だけで判定する。
+    //=====================================================
+    [Header("【移動・入力】自動向き合い")]
+    [Tooltip("ONにすると、常に相手の方向へ自動で向きを変える（移動方向は向かない）。OFFにすると従来どおり移動方向を向く。")]
+    [SerializeField] bool enableAutoFacing = true;
+    [Tooltip("相手とのZ軸の距離がこの値より小さい時は向きを変えない（真横で重なった時に左右へ向きがブレ続けるのを防ぐ）。")]
+    [SerializeField] float autoFaceDeadZone = 0.05f;
+    [Tooltip("【CPU戦のみ有効】相手が反対側へ回り込んだ時、このZ距離以上離れて初めて向きを反転させる。密着中の押し合い・ノックバック等で左右が一瞬入れ替わっても反転しないようにするための値。")]
+    [SerializeField] float autoFaceFlipThreshold = 1.0f;
+    [Tooltip("ONにすると、攻撃・投げ・必殺技の最中は向きを変えず、終わってから相手へ向き直す。OFF（既定）なら技の最中でも常に相手を向く。")]
+    [SerializeField] bool lockFacingDuringAction = false;
+
+    // ★追加：バックステップ（相手を向いたまま後ろへ下がる）アニメーション設定
+    //   自動向き合いがONの間、キャラは移動方向ではなく相手の方を向き続ける。
+    //   そのため後退中も「前向き歩き」のモーションのまま滑って見えてしまう。
+    //   後退している間だけAnimatorの"MoveBackward"(Bool)をtrueにして、バックステップ用モーションへ切り替える。
+    [Header("【移動・入力】バックステップ（自動向き合いON時）")]
+    [Tooltip("ONにすると、自動向き合いがONの間、向いている方向と逆へ移動している時にAnimatorの\"MoveBackward\"(Bool)をtrueにする。\n" +
+             "Animator側で Move=true かつ MoveBackward=true の時にバックステップのモーションへ遷移させてください。")]
+    [SerializeField] bool enableBackStepAnimation = true;
+    [Tooltip("バックステップ（自動向き合いON中に、向いている方向と逆へ下がる時）の移動速度の倍率。1＝前進と同じ速さ、0.5＝半分、1.5＝1.5倍。")]
+    [SerializeField, Range(0.1f, 2f)] float backStepSpeedRatio = 1f;
+
+    //=====================================================
+    // ★移動範囲制限（ワールド座標）
+    //   ステージ外に出ないよう、X/Y/Z各軸ごとにワールド座標の移動可能範囲を制限する。
+    //   通常の移動(Move)だけでなく、ジャンプ等でRigidbodyが動かした結果もLateUpdateで一括して制限する。
+    //=====================================================
+    [Header("【移動・入力】移動範囲制限（ワールド座標）")]
+    [Tooltip("ワールド座標の各軸の最小値（左端・下端・奥側の限界）")]
+    [SerializeField] Vector3 minPosition = new Vector3(-10f, -10f, -10f);
+    [Tooltip("ワールド座標の各軸の最大値（右端・上端・手前側の限界）")]
+    [SerializeField] Vector3 maxPosition = new Vector3(10f, 10f, 10f);
+    [Tooltip("ONなら、足（P-LeftFoot／P-RightFoot）の位置がminPosition～maxPositionの範囲内に収まるように制限する（範囲を超えた分だけ本体を戻す）。\n" +
+             "OFFなら従来どおり、本体（一番親のTransform＝胴体の当たり判定の位置）を基準に制限する。\n" +
+             "※足が見つからない場合は自動的に本体基準になる。")]
+    [SerializeField] bool limitByFootPosition = true;
+
+    //=====================================================
+    // ★プレイヤー同士の押しのけ合い設定
+    //   P1・P2の胴体コライダー(Player_Collider)同士が重なった時に、
+    //   物理エンジン任せにせず自前で押しのけ合う処理。
+    //   移動(Move)がRigidbody物理ではなくtransform.Translateで直接位置を動かしているため、
+    //   Unity標準の衝突応答だけでは正しく押し返されず、すり抜けたり上に乗れてしまったりする。
+    //   この処理は「XZ平面上の水平距離」だけを見て押し合うため、
+    //   相手の真上に乗った状態でも横方向へ押し出され続け、結果的に滑り落ちるようになる。
+    //=====================================================
+    [Header("【移動・入力】プレイヤー同士の押しのけ合い")]
+    [Tooltip("ONにすると、P1・P2の胴体コライダーが重なった時にお互いを押しのけ合います。")]
+    [SerializeField] bool enablePlayerPush = true;
+    [Tooltip("押しのけ判定に使う、コライダー同士の間に余分に確保する隙間（大きいほど早めに反発し始める）")]
+    [SerializeField] float pushSkinWidth = 0.02f;
+    [Tooltip("1秒間に押しのけられる最大距離。大きいほど瞬時に離れ、小さいほどじわっと押し出される")]
+    [SerializeField] float maxPushSpeed = 20f;
+
+    //=====================================================
+    // ■ 04 【ジャンプ・しゃがみ】ジャンプ・コライダー変化
+    //=====================================================
+    [Space(16)]
+    [Header("【ジャンプ・しゃがみ】ジャンプ")]
+    public Vector3 force;                    // ジャンプ時にRigidbodyへ加える力
+
+    // true = 地上にいてジャンプ可能な状態／false = 空中にいる状態
+    // （名前は旧版から変えず互換性を保っているが、意味は「接地フラグ」に近い）
+    public bool Jumpflag = true;
+    [Tooltip("ジャンプした時のSE")]
+    [SerializeField] AudioClip jumpSe;
+    [Tooltip("ジャンプして地面に着地した時のSE（ジャンプ以外で空中に出た時の着地では鳴らない）")]
+    [SerializeField] AudioClip landSe;
+
+    [Header("【ジャンプ・しゃがみ】しゃがみ時のコライダー")]
+    [SerializeField] float standHeight = 2.0f;
+    [SerializeField] Vector3 standCenter = new Vector3(0, 1.0f, 0);
+    [SerializeField] float crouchHeight = 0.65f;
+    [SerializeField] Vector3 crouchCenter = new Vector3(0, 0.5f, 0);
+
+    //=====================================================
+    // ★ジャンプ中・空中パンチ（Flying-kick）中の本体コライダー設定
+    //   空中にいる間（Jumpflag=false）だけ、本体CapsuleColliderの高さ・中心を上書きする。
+    //   着地すると自動で立ち／しゃがみの設定に戻る。Centerはキャラ基準のローカル座標なので、
+    //   Z（前後）を動かしても左右どちらを向いていても「前方向」へ正しくずれる。
+    //   値は毎フレーム反映されるので、Play中にInspectorを触りながら調整できる。
+    //=====================================================
+    [Header("【ジャンプ・しゃがみ】ジャンプ・空中パンチ時のコライダー")]
+    [Tooltip("ONにすると、空中にいる間だけ本体コライダーの高さ・中心を下の値に切り替える。OFFなら従来どおり（立ち／しゃがみの値のまま）。")]
+    [SerializeField] bool enableAirColliderAdjust = true;
+    [Tooltip("ジャンプ中（空中パンチ以外）の本体コライダーの高さ")]
+    [SerializeField] float jumpHeight = 2.0f;
+    [Tooltip("ジャンプ中（空中パンチ以外）の本体コライダーの中心（キャラ基準のローカル座標。Zが前方向）")]
+    [SerializeField] Vector3 jumpCenter = new Vector3(0, 1.0f, 0);
+    [Tooltip("空中パンチ（Flying-kick）中の本体コライダーの高さ")]
+    [SerializeField] float flyingKickColliderHeight = 2.0f;
+    [Tooltip("空中パンチ（Flying-kick）中の本体コライダーの中心（キャラ基準のローカル座標。Zが前方向）")]
+    [SerializeField] Vector3 flyingKickColliderCenter = new Vector3(0, 1.0f, 0);
+
+    //=====================================================
+    // ■ 05 【攻撃共通】空振り・行動SE共通
+    //   （各技の攻撃力・硬直・ノックバック等は、各技のカテゴリ（パンチ／キック／必殺技／投げ）にまとめてある）
+    // ★攻撃の種類ごとの攻撃力（Inspectorで個別に調整可能）
+    //   ここに新しい技を追加する場合は、対応するフィールドを増やし、
+    //   GetAttackPower() の switch にもケースを追加すること。
+    //=====================================================
+    [Space(16)]
+    [Header("【攻撃共通】空振り・行動SE共通")]
+    [Tooltip("攻撃（パンチ・キック・上キック・下キック）が当たらなかった時、または投げで相手を掴めなかった時のSE。空振りの時は、この音だけを鳴らす。")]
+    [SerializeField] AudioClip missSe;
+    [Tooltip("空振りと判定するまでの、攻撃開始からのフレーム数（60F=1秒）。この時間が経っても未命中ならmissSeを鳴らす。\n0＝攻撃モーションが終わった時に鳴らす。\n※空振りと確定した後に命中しても、その攻撃の技SEは鳴らない。")]
+    [SerializeField] int missSeJudgeFrames = 0;
+    [Tooltip("行動SEの音量（0～1）")]
+    [SerializeField, Range(0f, 1f)] float actionSeVolume = 1f;
+    public HitEffectData missHitEffectData;    // 攻撃が空振りした時に出す擬音の設定（未設定なら出さない）
+
+    //=====================================================
+    // ■ 06 【パンチ】通常・空中・上・下・シャガミ
+    //=====================================================
+    [Space(16)]
+    [Header("【パンチ】パンチ共通（被弾擬音）")]
+    public HitEffectData punchHitEffectData;   // パンチ（空中攻撃含む）被弾時に出す擬音の設定
+
+    [Header("【パンチ】通常パンチ")]
+    [Tooltip("① パンチの攻撃力（ダメージ量）")]
+    [SerializeField] int punchAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。パンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int punchMissFrames = 30;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。パンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
+    [SerializeField] int punchHitFrames = 30;
+    [Tooltip("⑤ パンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
+    [SerializeField] int punchStunFrames = 18;
+    [Tooltip("③ パンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int punchHitStopFrames = 5;
+    [Tooltip("④ パンチを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting punchKnockback = new KnockbackSetting { horizontalSpeed = 2.5f, upSpeed = 0f };
+    [Tooltip("⑦ パンチ（地上）の強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength punchStrength = AttackStrength.Light;
+    [Tooltip("⑥ パンチ（地上）を出している間、当たり判定をONにする部位。チェックした部位のコライダーが、パンチ中だけONになる。")]
+    [SerializeField] HitboxSetting punchHitbox = new HitboxSetting { rightHand = true };
+     [SerializeField] AttackTiming punchTiming = new AttackTiming();
+    [Tooltip("パンチ（空中攻撃含む）の多段ヒット設定")]
+    [SerializeField] MultiHitSetting punchMultiHit = new MultiHitSetting();
+    [Tooltip("パンチが空振りでなかった（命中した）時のSE。空振りの時はMiss Seが鳴る。")]
+    [SerializeField] AudioClip punchSe;
+
+    [Header("【パンチ】空中パンチ（飛び蹴り）")]
+    [Tooltip("⑦ 空中攻撃（パンチ入力を空中で出した時のFlying-kick）の強さ（弱・中・強）。")]
+    [SerializeField] AttackStrength flyingKickStrength = AttackStrength.Medium;
+    [Tooltip("⑥ 空中攻撃（パンチ入力を空中で出した時のFlying-kick）を出している間、当たり判定をONにする部位。")]
+    [SerializeField] HitboxSetting flyingKickHitbox = new HitboxSetting { leftFoot = true, leftLeg = true, rightFoot = true };
+     [SerializeField] AttackTiming flyingKickTiming = new AttackTiming();
+    [Tooltip("空中攻撃（飛び蹴り）が空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip flyingKickSe;
+
+    [Header("【パンチ】上パンチ")]
+    [Tooltip("① 上パンチの攻撃力（ダメージ量）")]
+    [SerializeField] int upPunchAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。上パンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int upPunchMissFrames = 36;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。上パンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。")]
+    [SerializeField] int upPunchHitFrames = 36;
+    [Tooltip("⑤ 上パンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。0だとやられ状態にならない。")]
+    [SerializeField] int upPunchStunFrames = 24;
+    [Tooltip("③ 上パンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int upPunchHitStopFrames = 5;
+    [Tooltip("④ 上パンチを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting upPunchKnockback = new KnockbackSetting { horizontalSpeed = 2f, upSpeed = 4f };
+    [Tooltip("⑦ 上パンチの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength upPunchStrength = AttackStrength.Medium;
+    [Tooltip("⑥ 上パンチを出している間、当たり判定をONにする部位。")]
+    [SerializeField] HitboxSetting upPunchHitbox = new HitboxSetting { rightHand = true, rightForeArm = true };
+     [SerializeField] AttackTiming upPunchTiming = new AttackTiming();
+    [Tooltip("上パンチの多段ヒット設定")]
+    [SerializeField] MultiHitSetting upPunchMultiHit = new MultiHitSetting();
+    [Tooltip("上パンチが空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip upPunchSe;
+
+    [Header("【パンチ】下パンチ")]
+    [Tooltip("① 下パンチの攻撃力（ダメージ量）")]
+    [SerializeField] int downPunchAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。下パンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int downPunchMissFrames = 30;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。下パンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。")]
+    [SerializeField] int downPunchHitFrames = 30;
+    [Tooltip("⑤ 下パンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。0だとやられ状態にならない。")]
+    [SerializeField] int downPunchStunFrames = 20;
+    [Tooltip("③ 下パンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int downPunchHitStopFrames = 5;
+    [Tooltip("④ 下パンチを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting downPunchKnockback = new KnockbackSetting { horizontalSpeed = 2.5f, upSpeed = 0f };
+    [Tooltip("⑦ 下パンチの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength downPunchStrength = AttackStrength.Light;
+    [Tooltip("⑥ 下パンチを出している間、当たり判定をONにする部位。")]
+    [SerializeField] HitboxSetting downPunchHitbox = new HitboxSetting { rightHand = true };
+     [SerializeField] AttackTiming downPunchTiming = new AttackTiming();
+    [Tooltip("下パンチの多段ヒット設定")]
+    [SerializeField] MultiHitSetting downPunchMultiHit = new MultiHitSetting();
+    [Tooltip("下パンチが空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip downPunchSe;
+
+    [Header("【パンチ】シャガミパンチ")]
+    [Tooltip("① シャガミパンチの攻撃力（ダメージ量）")]
+    [SerializeField] int crouchPunchAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。シャガミパンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int crouchPunchMissFrames = 27;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。シャガミパンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。")]
+    [SerializeField] int crouchPunchHitFrames = 27;
+    [Tooltip("⑤ シャガミパンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。0だとやられ状態にならない。")]
+    [SerializeField] int crouchPunchStunFrames = 18;
+    [Tooltip("③ シャガミパンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int crouchPunchHitStopFrames = 5;
+    [Tooltip("④ シャガミパンチを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting crouchPunchKnockback = new KnockbackSetting { horizontalSpeed = 2f, upSpeed = 0f };
+    [Tooltip("⑦ シャガミパンチの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength crouchPunchStrength = AttackStrength.Light;
+    [Tooltip("⑥ シャガミパンチを出している間、当たり判定をONにする部位。")]
+    [SerializeField] HitboxSetting crouchPunchHitbox = new HitboxSetting { rightHand = true };
+     [SerializeField] AttackTiming crouchPunchTiming = new AttackTiming();
+    [Tooltip("シャガミパンチの多段ヒット設定")]
+    [SerializeField] MultiHitSetting crouchPunchMultiHit = new MultiHitSetting();
+    [Tooltip("シャガミパンチが空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip crouchPunchSe;
+
+    //=====================================================
+    // ■ 07 【キック】通常・上・下
+    //=====================================================
+    [Space(16)]
+    [Header("【キック】キック共通（被弾擬音）")]
+    public HitEffectData kickHitEffectData;    // キック（通常/上/下すべて共通）被弾時に出す擬音の設定
+
+    [Header("【キック】通常キック")]
+    [Tooltip("① 通常キックの攻撃力（ダメージ量）")]
+    [SerializeField] int kickAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。キックを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int kickMissFrames = 36;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。キックを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
+    [SerializeField] int kickHitFrames = 36;
+    [Tooltip("⑤ 通常キックを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
+    [SerializeField] int kickStunFrames = 24;
+    [Tooltip("③ 通常キックを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int kickHitStopFrames = 5;
+    [Tooltip("④ 通常キックを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting kickKnockback = new KnockbackSetting { horizontalSpeed = 3.5f, upSpeed = 0f };
+    [Tooltip("⑦ 通常キックの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength kickStrength = AttackStrength.Medium;
+    [Tooltip("⑥ 通常キックを出している間、当たり判定をONにする部位。チェックした部位のコライダーが、キック中だけONになる。")]
+    [SerializeField] HitboxSetting kickHitbox = new HitboxSetting { rightFoot = true, rightUpLeg = true, rightLeg = true };
+     [SerializeField] AttackTiming kickTiming = new AttackTiming();
+    [Tooltip("通常キックの多段ヒット設定")]
+    [SerializeField] MultiHitSetting kickMultiHit = new MultiHitSetting();
+    [Tooltip("通常キックが空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip kickSe;
+
+    [Header("【キック】上キック")]
+    [Tooltip("① 上キックの攻撃力（ダメージ量）")]
+    [SerializeField] int upKickAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。上キックを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int upKickMissFrames = 42;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。上キックを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
+    [SerializeField] int upKickHitFrames = 42;
+    [Tooltip("⑤ 上キックを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
+    [SerializeField] int upKickStunFrames = 30;
+    [Tooltip("③ 上キックを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int upKickHitStopFrames = 5;
+    [Tooltip("④ 上キックを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting upKickKnockback = new KnockbackSetting { horizontalSpeed = 2f, upSpeed = 5f };
+    [Tooltip("⑦ 上キックの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength upKickStrength = AttackStrength.Heavy;
+    [Tooltip("⑥ 上キックを出している間、当たり判定をONにする部位。チェックした部位のコライダーが、上キック中だけONになる。")]
+    [SerializeField] HitboxSetting upKickHitbox = new HitboxSetting { rightFoot = true, rightLeg = true };
+     [SerializeField] AttackTiming upKickTiming = new AttackTiming();
+    [Tooltip("上キックの多段ヒット設定")]
+    [SerializeField] MultiHitSetting upKickMultiHit = new MultiHitSetting();
+    [Tooltip("上キックが空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip upKickSe;
+
+    [Header("【キック】下キック")]
+    [Tooltip("① 下キックの攻撃力（ダメージ量）")]
+    [SerializeField] int downKickAtk = 10;
+    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。下キックを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
+    [SerializeField] int downKickMissFrames = 30;
+    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。下キックを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
+    [SerializeField] int downKickHitFrames = 30;
+    [Tooltip("⑤ 下キックを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
+    [SerializeField] int downKickStunFrames = 24;
+    [Tooltip("③ 下キックを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
+    [SerializeField] int downKickHitStopFrames = 5;
+    [Tooltip("④ 下キックを当てた時の、相手のノックバック量")]
+    [SerializeField] KnockbackSetting downKickKnockback = new KnockbackSetting { horizontalSpeed = 3f, upSpeed = 0f };
+    [Tooltip("⑦ 下キックの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength downKickStrength = AttackStrength.Medium;
+    [Tooltip("⑥ 下キックを出している間、当たり判定をONにする部位。チェックした部位のコライダーが、下キック中だけONになる。")]
+    [SerializeField] HitboxSetting downKickHitbox = new HitboxSetting { rightFoot = true, rightLeg = true };
+     [SerializeField] AttackTiming downKickTiming = new AttackTiming();
+    [Tooltip("下キックの多段ヒット設定")]
+    [SerializeField] MultiHitSetting downKickMultiHit = new MultiHitSetting();
+    [Tooltip("下キックが空振りでなかった（命中した）時のSE。")]
+    [SerializeField] AudioClip downKickSe;
+
+    //=====================================================
+    // ■ 08 【必殺技】発動条件・攻撃判定・演出
+    //=====================================================
+    [Space(16)]
+    [Header("【必殺技】発動条件・拘束（漢気ゲージ消費）")]
+    [Tooltip("必殺技を発動するために必要な漢気ゲージ量。デフォルトはゲージ満タン(2本分)。")]
+    public float specialRequiredGauge = 200f;
+    [Tooltip("必殺技発動で消費する漢気ゲージ量。")]
+    public float specialGaugeCost = 200f;
+    [Tooltip("必殺技発動中の拘束フレーム数(60F=1秒)。既定値は180フレーム（3秒）。\n" +
+             "この間は攻撃・ガード・投げ・ジャンプ・必殺技の再発動は一切できず、移動のみ可能。\n" +
+             "また、この間は相手からの攻撃を一切受け付けない（無敵）。\n" +
+             "「waza」トリガーで再生される必殺技アニメーションの長さと同じフレーム数に合わせること。")]
+    [SerializeField] int specialFrames = 180;
+
+    [Header("【必殺技】攻撃判定")]
+    [Tooltip("① 必殺技（左足の攻撃判定）が相手に命中した時のダメージ量。パンチ・キック等と同じ仕組みで、" +
+             "漢気ゲージによる攻撃力補正（atkPowerPerBar）もこの値を基準に上乗せされる。")]
+    [SerializeField] int specialAtk = 20;
+    [Tooltip("③ 必殺技を当てた時の、相手のヒットストップのフレーム数（60F=1秒）。多段ヒットごとに毎回かかる点に注意。0だと止まらない。\n" +
+             "※② 必殺技のクールダウン（拘束時間）は、下の「必殺技設定」のspecialFramesで調整する（waza アニメーションの長さと合わせる必要があるため）。")]
+    [SerializeField] int specialHitStopFrames = 5;
+    [Tooltip("④ 必殺技を当てた時の、相手のノックバック量。多段ヒットするため、既定は0（飛ばさない）。")]
+    [SerializeField] KnockbackSetting specialKnockback = new KnockbackSetting { horizontalSpeed = 0f, upSpeed = 0f };
+    [Tooltip("⑦ 必殺技の強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
+    [SerializeField] AttackStrength specialStrength = AttackStrength.Heavy;
+    [Tooltip("⑤ 必殺技を当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
+    [SerializeField] int specialStunFrames = 30;
+    [Tooltip("⑥ 必殺技（waza）を出している間、当たり判定をONにする部位。既定は左足（もも・すね・足）の3箇所。")]
+    [SerializeField] HitboxSetting specialHitbox = new HitboxSetting { leftFoot = true, leftUpLeg = true, leftLeg = true };
+     [SerializeField] AttackTiming specialTiming = new AttackTiming();
+    [Tooltip("必殺技（waza／左足攻撃）の多段ヒット設定。既定でON（180フレーム＝3秒間で最大5回まで命中可能）。")]
+    [SerializeField] MultiHitSetting specialMultiHit = new MultiHitSetting { allowMultiHit = true, maxHitCount = 5 };
+    [Tooltip("必殺技が命中してから、次のヒットが有効になるまでのクールタイム（フレーム）。多段ヒットの連続ヒット間隔を制御する。")]
+    [SerializeField] int specialHitCooldownFrames = 6;
+
+    [Header("【必殺技】演出（SE・エフェクト）")]
+    [Tooltip("必殺技発動時に鳴らす効果音（未設定なら鳴らさない）")]
+    [SerializeField] AudioClip specialSe;
+    [Tooltip("必殺技発動時に生成するパーティクル（未設定なら出さない）")]
+    [SerializeField] ParticleSystem specialEffectPrefab;
+    [SerializeField] Vector3 specialEffectOffset = new Vector3(0f, 1.0f, 0f);
+    [SerializeField] float specialEffectLifetime = 1.5f;
+
+    //=====================================================
+    // ■ 09 【キャラ固有】ヤンキー頭・力士体
+    //=====================================================
+    [Space(16)]
+    [Header("【キャラ固有】ヤンキー用：頭（P-Head）の当たり判定")]
+    [Tooltip("ON：下の各技の「当たり判定」設定に関係なく、パンチ（空中攻撃含む）・キック（通常／上／下）・必殺技を出している間、P-Headの当たり判定も必ずONにする。ヤンキーのみONにしてください。\n" +
+             "OFF：各技の「当たり判定」のチェックボックス設定どおり（P-Headは、その技のheadにチェックを入れた時だけONになる）。\n" +
+             "※投げ（掴み）には適用されない。投げでP-Headを使いたい場合は、投げの「当たり判定」のheadにチェックを入れる。")]
+    [SerializeField] bool enableHeadHitboxOnAttack = false;
+
+    [Header("【キャラ固有】力士用：体（body）の当たり判定")]
+    [Tooltip("ON：下の各技の「当たり判定」設定に関係なく、パンチ（空中攻撃含む）・キック（通常／上／下）・必殺技を出している間、body（体）の当たり判定も必ずONにする。力士のみONにしてください。\n" +
+             "OFF：各技の「当たり判定」のチェックボックス設定どおり（bodyは、その技のbodyにチェックを入れた時だけONになる）。\n" +
+             "※投げ（掴み）には適用されない。投げでbodyを使いたい場合は、投げの「当たり判定」のbodyにチェックを入れる。")]
+    [SerializeField] bool enableBodyHitboxOnAttack = false;
+    [Tooltip("体の当たり判定コライダー（CapsuleCollider）を持つ子オブジェクトの名前。この名前のオブジェクトが見つからないキャラ（力士以外）では、bodyは使われない。")]
+    [SerializeField] string bodyHitboxObjectName = "body";
+    [Tooltip("力士用：必殺技（ult）の発生（Special Timingの Startup Frames）が終わった瞬間に、向いている方向へ与える初速（m/s）。発生中は加速しない。上の「enableBodyHitboxOnAttack」がONの時だけ有効。0なら加速しない。\n" +
+             "※止まるまでの距離はRigidbodyのDragや地面の摩擦に左右される。")]
+    [SerializeField] float bodySpecialDashSpeed = 8f;
+
+    //=====================================================
+    // ■ 10 【投げ】投げ・掴み・脱出
+    //=====================================================
+    [Space(16)]
+    [Header("【投げ】投げ基本")]
+    [SerializeField] int throwFrames = 90;    // 投げ動作（手を伸ばして掴みに行く）の受付フレーム数。掴み成立後の拘束は「上昇時間＋固定時間」で決まる
+    [SerializeField] int throwAtk = 5;     // 投げ（つかみ）成立時の固定ダメージ
+    [Tooltip("投げ成立で飛ばされた相手が、着地した後に【やられ状態（行動不能）】になるフレーム数（60F=1秒）。" +
+             "着地した瞬間から数え始める。0だとやられ状態にならない。\n" +
+             "※投げ不成立（掴みタイムアウト）で互いに吹き飛んだ場合は対象外。")]
+    [SerializeField] int throwStunFrames = 30;
+    [Tooltip("★追加：投げ動作の間、当たり判定をONにする部位。ここでONになった部位が相手の体に接触した瞬間に掴みが成立する。\n" +
+             "既定は左手・左前腕。※投げ中にONになるコライダーは、すべて「掴みの接触」として扱われ、ダメージは発生しない。")]
+    [SerializeField] HitboxSetting throwHitbox = new HitboxSetting { leftHand = true, leftForeArm = true };
+
+    //=====================================================
+    // ★追加：行動SE。パンチ・キック・投げは、まず空振りかどうかを判定し、空振りならmissSeだけ／そうでなければその行動のSEを鳴らす。
+    //   ジャンプ・ジャンプ着地・投げ飛ばし（投げ成立）は空振り判定をせず、そのまま鳴らす。
+    //   Inspectorに、MP3等のAudioClipをドラッグ＆ドロップして設定する。未設定の技は鳴らさない。
+    //   再生には、このGameObjectに AudioSource コンポーネントが必要。
+    //=====================================================
+    [Tooltip("投げで相手を掴めた時のSE。掴めなかった時はMiss Seが鳴る。")]
+    [SerializeField] AudioClip throwSe;
+    [Tooltip("投げが成立し、相手を投げ飛ばした瞬間のSE（掴めた瞬間のThrow Seとは別）")]
+    [SerializeField] AudioClip throwLaunchSe;
+
+    //=====================================================
+    // ★追加：投げ（掴み）仕様変更に伴う詳細設定
+    //   掴み成立→(掴み状態中に脱出できなければ)→投げ飛ばし、という2段階の流れになる。
+    //   ★変更：掴み成立後の拘束時間（掴んでから実際に投げ飛ばすまで）は「上昇時間(grabLiftFrames)＋固定時間(grabHoldFrames)」で決まる。
+    //   throwFramesは「手を伸ばして相手に触れるのを待つ時間（触れないまま終われば空振り）」としてのみ使う
+    //   （Animatorの"Throw-start"モーションの長さと合わせること）。
+    //=====================================================
+    [Header("【投げ】投げ（掴み）詳細")]
+    [Tooltip("HPが0の時に脱出（掴みを振りほどく）までに必要なフレーム数（60F=1秒）。値が大きいほど脱出しにくい＝投げられやすい。")]
+    [SerializeField] int escapeFramesAtZeroHp = 90;
+    [Tooltip("HPが満タンの時に脱出（掴みを振りほどく）までに必要なフレーム数（60F=1秒）。値が小さいほど脱出しやすい＝投げられにくい。")]
+    [SerializeField] int escapeFramesAtFullHp = 24;
+    [Tooltip("掴まれている間、ボタンやスティックを入力する度に、脱出に必要な残り時間からさらに追加で短縮するフレーム数。")]
+    [SerializeField] int escapeReductionFramesPerInput = 9;
+    [Tooltip("投げが成立した瞬間、相手に加える水平方向の初速。攻撃側の移動スティックの倒し方向（前/後）で向きが決まる。")]
+    [SerializeField] float throwHorizontalSpeed = 6f;
+    [Tooltip("投げが成立した瞬間、相手に加える上方向の初速。大きいほど放物線の弧が高くなる。")]
+    [SerializeField] float throwUpSpeed = 5f;
+    [Tooltip("★変更：掴み拘束時間が終わった時点で、掴んでいる側が方向スティックを入力していなかった場合の「投げ不成立」時に、" +
+             "お互いを後方（相手から離れる方向）へ吹き飛ばす水平方向の初速。投げ成立時(throwHorizontalSpeed)より弱めが目安。")]
+    [SerializeField] float grabFailHorizontalSpeed = 3f;
+    [Tooltip("★追加：投げ不成立時に、お互いを後方へ吹き飛ばす上方向の初速。大きいほど放物線の弧が高くなる。")]
+    [SerializeField] float grabFailUpSpeed = 3f;
+    [Tooltip("★追加：掴んでいる間に方向入力（前／後）をした時は、拘束時間の終了を待たずに即座に投げ飛ばす。\n" +
+             "投げ飛ばした後、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
+             "※拘束時間の残りがこれより短ければ、残り時間のほうが使われる。")]
+    [SerializeField] int throwReleaseRecoveryFrames = 20;
+    [Tooltip("★追加：掴みが成立してから、方向入力による即時投げを受け付け始めるまでのフレーム数（60F=1秒）。\n" +
+             "この間は入力しても投げに移行せず、掴んだ状態を保つ。この間の入力は先行入力としては扱わず、\n" +
+             "経過後も入力し続けている（押しっぱなし）場合に投げが決まる。")]
+    [SerializeField] int throwInputStartDelayFrames = 10;
+
+    [Header("【投げ】掴み中の持ち上げ（上昇→固定）")]
+    [Tooltip("掴みが成立してから、相手を固定位置まで上昇させる時間のフレーム数（60F=1秒）。0なら成立した瞬間に固定位置へ移動する。")]
+    [SerializeField] int grabLiftFrames = 20;
+    [Tooltip("相手が固定位置に到達してから、その位置で固定し続けるフレーム数（60F=1秒）。\n" +
+             "※掴み拘束の全体の長さ ＝ 上昇時間(grabLiftFrames) ＋ この固定時間。この時間が終わると投げ飛ばし／投げ不成立の判定に入る。\n" +
+             "※掴まれた側が脱出に成功した場合は、この時間を待たずに解除される。")]
+    [SerializeField] int grabHoldFrames = 40;
+    [Tooltip("相手を固定する位置。掴んでいる側のルート位置からの相対位置で、掴んでいる側の向きに合わせて回転する（左右どちらを向いていても同じ見た目になる）。\n" +
+             "Z＝前方（向いている方向）へのズレ／Y＝高さ／X＝奥行き（通常は0）。")]
+    [SerializeField] Vector3 grabHoldOffset = new Vector3(0f, 2.5f, 0.5f);
+
+    //=====================================================
+    // ■ 11 【ガード】仁王立ち
+    //=====================================================
+    [Space(16)]
+    [Header("【ガード】ガード基本（仁王立ち）")]
+    [SerializeField] int guardFrames = 30;    // 仁王立ちの拘束フレーム数
+    public AudioClip MenBlock_se;            // 仁王立ちガード成功時の効果音
+    public ParticleSystem Men_particle;      // 仁王立ち用のパーティクル
+
+    // ★追加：ガード成功アニメーション(Bool)を「アニメーション終了時にOFF」にするための管理
+    [Tooltip("ガード成功アニメーションのAnimatorステート名（レイヤー0）。このステートの再生が終わった（normalizedTimeが1に達した／別ステートへ移った）時に、\"Guard-success\"(Bool)をfalseに戻す。")]
+    [SerializeField] string guardSuccessStateName = "Guard-success";
+    [Tooltip("Boolをtrueにしてから、このフレーム数が経ってもアニメーションが始まらなかった場合に、保険として強制的にfalseへ戻す（60F=1秒）。")]
+    [SerializeField] int guardSuccessAnimTimeoutFrames = 180;
+
+    //=====================================================
+    // ★ガード（仁王立ち）成功時の攻撃力上昇設定
+    //   ★変更：以前は「相手の攻撃力を自分の攻撃力に加算」していたが、
+    //   「次に与える技のダメージ倍率を上げる」方式に変更した。
+    //=====================================================
+    [Header("【ガード】ガード成功時の攻撃力上昇")]
+    [Tooltip("ガード成功時、次に自分が与える技のダメージ倍率。1.5なら次の技のダメージが1.5倍になる。\n" +
+             "（漢気ゲージによる攻撃力補正とは別に、さらに掛け算される）\n" +
+             "倍率は次の攻撃が相手に命中するまで持続する。1以下なら上昇なし。\n" +
+             "★技を出す（命中する）前に続けてガードに成功すると、成功するたびにこの倍率が掛け算で重なっていく（1.5なら 1.5 → 2.25 → 3.375…）。")]
+    [SerializeField] float guardSuccessNextAttackMultiplier = 1.5f;
+    [Tooltip("ガード成功を重ねた時の、倍率の上限。0以下なら上限なし。")]
+    [SerializeField] float guardSuccessMaxMultiplier = 0f;
+
+    [Header("【ガード】ガード成功時の相手スタン")]
+    [Tooltip("仁王立ちでガードに成功した時、攻撃してきた相手を行動不能（スタン）にするフレーム数（60F=1秒）。" +
+             "この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。0だとスタンさせない。\n" +
+             "※相手が必殺技・投げ（掴み中）・ダウン中などの場合はスタンさせない。")]
+    [SerializeField] int guardSuccessStunFrames = 30;
+
+    //=====================================================
+    // ★ガード（仁王立ち）失敗時のペナルティ設定
+    //   「失敗」＝相手の攻撃を一度も受け止めないまま、仁王立ちの拘束時間が終わった（空ガード）場合。
+    //=====================================================
+    [Header("【ガード】ガード失敗時のペナルティ")]
+    [Tooltip("ガード失敗後、漢気ゲージの増加量にかかる倍率。0.5なら半減。1なら影響なし。")]
+    [Range(0f, 1f)]
+    [SerializeField] float guardFailGaugeGainRate = 0.5f;
+    [Tooltip("ガード失敗後、漢気ゲージの増加率が下がる時間（フレーム数。60F=1秒）。0なら下がらない。")]
+    [SerializeField] int guardFailGaugePenaltyFrames = 180;
+    [Tooltip("ガード失敗直後に受けるダメージにかかる倍率。1.5なら1.5倍。1なら影響なし。")]
+    [SerializeField] float guardFailDamageMultiplier = 1.5f;
+    [Tooltip("ガード失敗直後、受けるダメージが増える時間（フレーム数。60F=1秒）。0なら増えない。")]
+    [SerializeField] int guardFailDamagePenaltyFrames = 60;
+
+    [Header("【ガード】ガード成功エフェクト・擬音")]
+    public HitEffectData guardHitEffectData;   // 仁王立ちガード成功時に出す擬音の設定（未設定なら出さない）
+    [SerializeField] bool enableGuardSuccessEffect = true;   // ガード成功時にエフェクトを出すかどうか
+    [SerializeField] ParticleSystem guardSuccessEffectPrefab; // ガード成功時に生成するパーティクル（未設定なら出さない）
+    [SerializeField] Vector3 guardSuccessEffectOffset = new Vector3(0f, 1.0f, 0f); // 生成位置のオフセット（プレイヤー基準）
+    [SerializeField] float guardSuccessEffectLifetime = 1.0f; // 生成したエフェクトを破棄するまでの時間（秒）
+
+    //=====================================================
+    // ★ガード成功による攻撃力上昇中の持続エフェクト設定
+    //   ガード成功で攻撃力が上昇している間（＝次の自分の攻撃が当たるまで）、
+    //   プレイヤーに追従してループ再生し続けるエフェクト。
+    //=====================================================
+    [Header("【ガード】攻撃力上昇中エフェクト")]
+    [SerializeField] bool enableGuardBuffEffect = true;        // 攻撃力上昇中のエフェクトを出すかどうか
+    [SerializeField] ParticleSystem guardBuffEffectPrefab;     // 上昇中に出し続けるパーティクル（Loopオン推奨・未設定なら出さない）
+    [SerializeField] Vector3 guardBuffEffectOffset = new Vector3(0f, 1.0f, 0f); // 生成位置のオフセット（プレイヤー基準）
+
+    //=====================================================
+    // ■ 12 【被弾】ヒットストップ・やられ・被弾エフェクト
+    //=====================================================
+    [Space(16)]
+    [Header("【被弾】ヒットストップ")]
+    [SerializeField] bool enableHitStop = true;             // ヒットストップ機能を使うかどうか
+    [Tooltip("CPU(Enemy)の攻撃を受けた時など、攻撃側に個別設定が無い場合に使う、通常被弾時のヒットストップのフレーム数（60F=1秒）。\n" +
+             "対人戦でPlayerの攻撃を受けた時は、攻撃者側の「攻撃ごとの設定」のヒットストップ時間が使われる。")]
+    [SerializeField] int hitStopFrames = 5;         // 通常被弾時（CPU等の攻撃側設定が無い場合）に少しだけ動けなくなるフレーム数
+    [SerializeField] int guardHitStopFrames = 3;    // 仁王立ちガード成功時に少しだけ動けなくなるフレーム数
+    [SerializeField] bool freezeAnimatorDuringHitStop = true; // ヒットストップ中はアニメーションも一瞬止めるか
+
+    // ★追加：被弾アニメーションの二重再生を防ぐための設定。
+    //   以前は、被弾した瞬間にTrigger（Hit／Hit-front／Hit-back）で再生を始めたうえで、
+    //   ヒットストップ終了時にHeadHitステートを頭から再生し直していたため、被弾アニメーションが2回再生されていた。
+    //   今は、被弾アニメーションを1つだけ選んで「ヒットストップが終わった瞬間に1回だけ」再生する。
+    // ★変更：既定をON（トリガーOFF）にした。被弾時にHit／Hit-front／Hit-backのTriggerは一切立てず、
+    //   HeadHitステートを「ヒットストップ終了時（ヒットストップ無しならその場）に1回だけ」直接再生する。
+    //   ※Inspectorでこの項目のチェックを外していた場合は、シリアライズ済みの値(OFF)が優先されるので、チェックを入れ直すこと。
+    [Tooltip("ON（既定）：被弾Trigger（Hit／Hit-front／Hit-back）は立てず、HeadHitステートを1回だけ直接再生する。\n" +
+             "OFF：被弾アニメーションをTrigger（Hit／Hit-front／Hit-back）で、ヒットストップ終了時に1回だけ再生する。")]
+    [SerializeField] bool playHeadHitStateDirectly = true;
+
+    //=====================================================
+    // ★追加：やられアニメーション（攻撃の強さ別・地上／空中別）
+    //   playHeadHitStateDirectly=ON（既定）の時、被弾した瞬間（ヒットストップ終了時）に、
+    //   「受けた技の強さ（弱・中・強）」×「地上で受けたか／空中で受けたか」で、下のAnimatorステートを1回だけ再生する。
+    //   ステート名が空、またはAnimatorに存在しない場合は、空中→地上の同じ強さ→従来の"HeadHit"の順にフォールバックする。
+    //=====================================================
+    [Header("【被弾】やられアニメ（地上・攻撃の強さ別）")]
+    [Tooltip("地上で【弱】攻撃を受けた時に再生するAnimatorステート名。")]
+    [SerializeField] string hitStateLight = "HitLight";
+    [Tooltip("地上で【中】攻撃を受けた時に再生するAnimatorステート名。")]
+    [SerializeField] string hitStateMedium = "HitMedium";
+    [Tooltip("地上で【強】攻撃を受けた時に再生するAnimatorステート名。")]
+    [SerializeField] string hitStateHeavy = "HitHeavy";
+
+    [Header("【被弾】やられアニメ（空中・攻撃の強さ別）")]
+    [Tooltip("空中で【弱】攻撃を受けた時に再生するAnimatorステート名。")]
+    [SerializeField] string airHitStateLight = "AirHitLight";
+    [Tooltip("空中で【中】攻撃を受けた時に再生するAnimatorステート名。")]
+    [SerializeField] string airHitStateMedium = "AirHitMedium";
+    [Tooltip("空中で【強】攻撃を受けた時に再生するAnimatorステート名。")]
+    [SerializeField] string airHitStateHeavy = "AirHitHeavy";
+
+    [Header("【被弾】被弾時の設定（強さ・エフェクト）")]
+    [Tooltip("CPU(Enemy)の攻撃を受けた時に使う強さ。Enemy.csには強さの設定が無いため、一律でこの強さとして扱う。")]
+    [SerializeField] AttackStrength enemyAttackStrength = AttackStrength.Medium;
+    [Tooltip("被弾した時の擬音を、攻撃したキャラ／被弾したキャラのどちらの向きの反対側に出すか。")]
+    [SerializeField] HitEffectFacingBasis hitEffectFacingBasis = HitEffectFacingBasis.Attacker;
+    public ParticleSystem Hit_particle;      // ヒット時用のパーティクル
+
+    //=====================================================
+    // ■ 13 【ダウン・復活】根性復活・ダウン中の演出
+    //=====================================================
+    [Space(16)]
+    [Header("【ダウン・復活】復活チャレンジ（連打）")]
+    [SerializeField] int rebornTimeLimitFrames = 300;  // 復活チャレンジの制限フレーム数（300F=5秒）
+    [Range(0f, 1f)]
+    [SerializeField] float rebornHpRatio = 0.3f;    // 復活成功時に回復するHPの割合（maxHPに対する割合。0.3なら最大HPの3割まで回復）
+    [SerializeField] int mashThresholdBase = 11;    // 必要連打数の基準値
+    [Tooltip("ダウン中の連打に使えるボタンの切り替え。\n" +
+             "ON：どのボタン（ジャンプ・パンチ・キック・仁王立ち・投げ・L1）を押しても連打1回として数える。\n" +
+             "OFF：パンチボタン（Bボタン）だけを連打として数える（他のボタンは無視）。")]
+    [SerializeField] bool mashWithAnyButton = true;  // ★追加：ONならどのボタンでも連打OK／OFFならBボタン（パンチ）のみ
+    [SerializeField] int mashThresholdStep = 3;     // 復活回数が増えるごとに必要連打数が増える量
+    public HitEffectData mashHitEffectData;    // 根性復活の連打1回ごとに出す擬音の設定（未設定なら出さない）
+
+    //=====================================================
+    // ★追加：ダウン関連のアニメーション（開始／ダウン中／復活／復活失敗）
+    //   ・ダウン開始：Trigger。ダウンした瞬間に1回だけ立てる
+    //   ・ダウン中　：Bool。ダウンしている間ずっとtrue、復活／死亡で必ずfalseに戻す
+    //   ・復活　　　：Trigger。復活成功（連打・漢気復活・F4デバッグ復活）の瞬間に立てる
+    //   ・復活失敗　：Trigger。制限時間内に復活できず力尽きた（Dead）瞬間に立てる
+    //   パラメータ名はInspectorで変更できる。空にするとその演出は何もしない。
+    //   Animatorに存在しない名前を指定した場合も警告を出さずに無視する。
+    //=====================================================
+    [Header("【ダウン・復活】ダウンアニメ（Animatorパラメータ名）")]
+    [Tooltip("ダウンした瞬間に1回だけ立てるTrigger名。")]
+    [SerializeField] string downStartTrigger = "Down-start";
+    [Tooltip("ダウンしている間ずっとtrueにするBool名（復活／死亡でfalseに戻る）。")]
+    [SerializeField] string downBoolParam = "Down";
+    [Tooltip("根性復活・漢気復活に成功した瞬間に立てるTrigger名。")]
+    [SerializeField] string downReviveTrigger = "Down-revive";
+    [Tooltip("制限時間内に復活できず力尽きた（Dead）瞬間に立てるTrigger名。")]
+    [SerializeField] string downFailTrigger = "Down-fail";
+
+    [Header("【ダウン・復活】復活後の停止・スポーン位置")]
+    [Tooltip("復活に成功した瞬間から、自分・相手ともに動けなくなるフレーム数（60F=1秒）。\n" +
+             "この間、カメラは復活したキャラの正面の引きの画を映す。")]
+    [SerializeField] int rebornStandUpFreezeFrames = 180;
+    [Tooltip("ONにすると、復活後の停止中は、復活していない側（相手＝P2／CPU）を非表示にする。復活演出のカメラに相手が映り込むのを防ぐ。")]
+    [SerializeField] bool hideOpponentDuringRebornFreeze = true;
+    [Tooltip("ONにすると、同時ダウン後の復活でも、復活していない側（まだダウン中の相手）を停止中は非表示にする。\n" +
+             "OFFなら、同時ダウン後の復活では従来どおり相手を非表示にしない。")]
+    [SerializeField] bool hideOpponentOnDualDownReborn = true;
+    [Tooltip("ONにすると、復活後の停止が終わった瞬間に、復活した側と相手の両方を、それぞれのスポーン位置（開始時の座標）へ戻す。")]
+    [SerializeField] bool enableRebornReturnToSpawn = true;
+
+    [Header("【ダウン・復活】ダウン中の相手の非表示")]
+    [Tooltip("ONにすると、自分がダウン中（根性復活チャレンジ中）の間、相手キャラクターを完全に非表示にする。\n" +
+             "ダウン時のクローズアップカメラに相手が被るのを防ぐ。復活・死亡・同時ダウンになると再表示される。")]
+    [SerializeField] bool hideOpponentWhileDown = true;
+
+    [Header("【ダウン・復活】同時ダウン時のUI")]
+    [Tooltip("同時ダウン中は、カメラの引き（クローズアップ）をせず通常カメラのままにし、\n" +
+             "制限時間・ボタン画像・残り連打数をP1は画面左、P2は画面右に表示する。")]
+    [SerializeField] bool enableDualDownLayout = true;
+    [Tooltip("同時ダウン時、P1のUIを表示する横位置（画面幅に対する割合。0.25＝左半分の中央）")]
+    [SerializeField, Range(0f, 1f)] float dualDownLeftXRatio = 0.25f;
+    [Tooltip("同時ダウン時、P2のUIを表示する横位置（画面幅に対する割合。0.75＝右半分の中央）")]
+    [SerializeField, Range(0f, 1f)] float dualDownRightXRatio = 0.75f;
+
+    //=====================================================
+    // ■ 14 【漢気ゲージ】ゲージ・充填エフェクト・漢気復活
+    //=====================================================
+    [Space(16)]
+    [Header("【漢気ゲージ】ゲージ基本")]
+    [Tooltip("ゲージ1本分の最大値")]
+    public float kankiGaugePerBar = 100f;
+    [Tooltip("ゲージの本数(2本分)")]
+    public int kankiGaugeBarCount = 2;
+    [Tooltip("相手に攻撃を当てた（ダメージを与えた）時に増える量")]
+    public float gaugeGainOnHit = 15f;
+    [Tooltip("仁王立ちでガードに成功した時に増える量")]
+    public float gaugeGainOnGuard = 10f;
+    [Tooltip("後退（相手から離れる方向へ移動）している間、1秒あたりに減る量")]
+    public float gaugeLossOnRetreat = 5f;
+    [Tooltip("ゲージ1本(満タン)につき上昇する基礎攻撃力倍率。0.25なら1本で+25%（実際のダメージ＝基礎攻撃力倍率×技の攻撃力）")]
+    public float atkPowerPerBar = 0.25f;
+
+    //=====================================================
+    // ★追加：漢気ゲージが1本以上たまっている間、自身の中心に出し続けるエフェクト設定
+    //   ゲージ1本分(kankiGaugePerBar)以上 → 表示開始／1本分未満になった → 停止（自然にフェードアウト）
+    //=====================================================
+    [Header("【漢気ゲージ】充填中エフェクト")]
+    [SerializeField] bool enableKankiChargeEffect = true;          // ゲージ充填中エフェクトを出すかどうか
+    [Tooltip("ゲージが1本以上たまっている間、出し続けるパーティクル（Loopオン推奨・未設定なら出さない）")]
+    [SerializeField] ParticleSystem kankiChargeEffectPrefab;       //ゲージが溜まっている時のエフェクト(上部分)
+    [SerializeField] ParticleSystem kankiChargeEffectPrefab_Ground;//ゲージが溜まっている時のエフェクト(下部分)
+    [Tooltip("プレイヤー基準の生成位置。キャラクターの体の中心あたりになるよう調整してください。")]
+    [SerializeField] Vector3 kankiChargeEffectOffset = new Vector3(0f, 0.0f, 0f);
+    [Tooltip("ONにすると、パーティクルの発生位置がプレイヤーと一緒に動く（Local）。OFFだと発生済みの粒は移動時にその場へ置き去りになる（World）。")]
+    [SerializeField] bool kankiChargeEffectFollowLocal = true;
+
+    //=====================================================
+    // ★追加：漢気復活（ダウン中に漢気ゲージを消費して、連打せずに即座に復活する）設定
+    //   ダウン中（復活チャレンジの制限時間内）にL1ボタンを押すと、漢気ゲージを消費してその場で復活する。
+    //   復活後は一定時間（reviveAtkBuffFrames）、攻撃力が上昇し、その間は専用エフェクトを出し続ける。
+    //=====================================================
+    [Header("【漢気ゲージ】漢気復活（ゲージ消費の即時復活）")]
+    [Tooltip("ONにすると、ダウン中にL1ボタンで漢気ゲージを消費して即座に復活できる。")]
+    [SerializeField] bool enableKankiRevive = true;
+    [Tooltip("漢気復活で消費する漢気ゲージの本数。1ならゲージ1本分(kankiGaugePerBar)を消費する。消費分のゲージがたまっていない時は復活できない。")]
+    [SerializeField] int kankiReviveBarCost = 1;
+    [Tooltip("復活後の攻撃力の倍率。1.5なら攻撃力が1.5倍（+50%）、2なら2倍。1以下にすると上昇しない。漢気ゲージ本数による補正と掛け合わせて計算される。")]
+    [SerializeField] float reviveAtkMultiplier = 1.5f;
+    [Tooltip("復活後に攻撃力上昇が続くフレーム数（60F=1秒。600F=10秒）。この間は攻撃力上昇エフェクトも出続ける。")]
+    [SerializeField] int reviveAtkBuffFrames = 600;
+
+    [Header("【漢気ゲージ】漢気復活エフェクト")]
+    [Tooltip("復活した瞬間に1回だけ出すパーティクル（未設定なら出さない）")]
+    [SerializeField] ParticleSystem kankiReviveEffectPrefab;
+    [SerializeField] ParticleSystem kankiReviveEffectPrefab_Ground;
+    [Tooltip("プレイヤー基準の生成位置")]
+    [SerializeField] Vector3 kankiReviveEffectOffset = new Vector3(0f, 1.0f, 0f);
+    [Tooltip("生成した復活エフェクトを破棄するまでの時間（秒）")]
+    [SerializeField] float kankiReviveEffectLifetime = 2.0f;
+    [Tooltip("攻撃力上昇中に出し続けるパーティクル（未設定なら出さない）。Loopの設定に関わらず上昇中は自動でループさせ、上昇が終わると止まる。")]
+    [SerializeField] ParticleSystem reviveBuffEffectPrefab;
+    [SerializeField] ParticleSystem reviveBuffEffectPrefab_Ground;
+    [Tooltip("プレイヤー基準の生成位置")]
+    [SerializeField] Vector3 reviveBuffEffectOffset = new Vector3(0f, 1.0f, 0f);
+
+    //=====================================================
+    // ■ 15 【UI表示】連打・復活制限時間の画面表示
+    //=====================================================
+
+    //-----------------------------------------------------
+    // ダウン中の連打プロンプト表示
+    //-----------------------------------------------------
+    // ダウン（根性復活チャレンジ）中だけ、画面に大きく連打を促すメッセージを表示する。
+    // ※OnGUIによる簡易実装のため、split-screen等で複数Playerが同時に描画される構成の場合は
+    //   表示位置が重なる可能性がある。その場合はCanvas+UI Textでの実装に置き換えること。
+    [Space(16)]
+    [Header("【UI表示】連打メッセージ")]
+    [SerializeField] bool showMashPrompt = true;               // ダウン中に連打メッセージを表示するか
+    [SerializeField] string mashPromptText = "ボタンを連打しろ！"; // 表示する文言（どのボタンでもOK）
+    [SerializeField] int mashPromptFontSize = 64;               // 文字サイズ
+    [SerializeField] Color mashPromptColor = Color.yellow;      // 文字色
+
+    // ★追加：残り連打回数を画面中央に大きく表示するための設定。
+    //   押すごとに（mashCountが増えるごとに）GetRemainingMashCount()の値が減っていく。
+    [Header("【UI表示】残り連打回数")]
+    [SerializeField] bool showMashRemainingCount = true;        // 残り連打回数の数字を表示するか
+    [SerializeField] int mashRemainingFontSize = 150;            // 数字のフォントサイズ（Inspectorで調整可能）
+    [SerializeField] Color mashRemainingColor = Color.white;    // 数字の色
+    [SerializeField] float mashRemainingYRatio = 0.42f;         // 数字を表示するY位置（画面高さに対する割合。中央付近）
+
+    // ★追加：連打を促すボタン画像（押していない時／押した時の2枚）を差し込むための設定。
+    //   ダウン中に何かボタンを押すたびに「押した画像」へ切り替わり、少し経つと「押していない画像」へ戻る。
+    //   ※Inspectorに画像（Texture）を割り当てると表示される。未設定なら何も表示しない。
+    //   ※画像のImport Settingsは「Sprite (2D and UI)」のままでも、「Default」でもよい。
+    [Header("【UI表示】連打ボタン画像")]
+    [SerializeField] bool showMashButtonImage = true;            // 連打ボタン画像を表示するか
+    [Tooltip("ボタンを押していない時の画像（mash_button_normal.png）をここに入れる")]
+    [SerializeField] Texture2D mashButtonNormalImage;            // ★画像の差し込み口①：押していない時
+    [Tooltip("ボタンを押した時の画像（mash_button_pressed.png）をここに入れる")]
+    [SerializeField] Texture2D mashButtonPressedImage;           // ★画像の差し込み口②：押した時
+    [Tooltip("「押した画像」を出すフレーム数。1回出したら、連打がどれだけ速くてもこの時間で必ず終わらせる。")]
+    [SerializeField] int mashButtonPressedFrames = 4;
+    [Tooltip("「押していない画像」を最低限出すフレーム数。押した画像の後に必ずこの時間だけ挟むので、連打中でも押しっぱなしに見えない。")]
+    [SerializeField] int mashButtonReleaseMinFrames = 3;
+    [Tooltip("画像の大きさ（画面の高さに対する割合）。0.22なら画面高さの22%の正方形で表示する。")]
+    [SerializeField] float mashButtonSizeRatio = 0.22f;
+    [Tooltip("画像を表示するX位置（画面幅に対する割合。0.5で中央）")]
+    [SerializeField] float mashButtonXRatio = 0.5f;
+    [Tooltip("画像を表示するY位置（画面高さに対する割合。数字より下に出すため0.72付近）")]
+    [SerializeField] float mashButtonYRatio = 0.72f;
+
+    // ★追加：ダウン中（復活チャレンジ中）に、復活の制限時間（残り秒数）を画面上部に表示するための設定。
+    //   制限時間は上の「復活（根性）設定」のrebornTimeLimitFramesで、残りフレーム = rebornTimeLimitFrames - rebornTimer。
+    [Header("【UI表示】復活制限時間")]
+    [Tooltip("ダウン中に、復活の制限時間（残り秒数）を画面上部に表示するか")]
+    [SerializeField] bool showRebornTimeLimit = true;
+    [Tooltip("残り秒数の前に付ける文言")]
+    [SerializeField] string rebornTimeLabel = "復活まで";
+    [SerializeField] int rebornTimeFontSize = 56;                        // 文字サイズ
+    [SerializeField] Color rebornTimeColor = Color.white;                // 通常時の色
+    [Tooltip("残り時間がこのフレーム数以下になったら、色を変えて点滅させる")]
+    [SerializeField] int rebornTimeLowThresholdFrames = 90;
+    [SerializeField] Color rebornTimeLowColor = new Color(1f, 0.2f, 0.2f, 1f); // 残りわずかの時の色
+    [Tooltip("文字の下に、残り時間に応じて短くなるバーを表示するか")]
+    [SerializeField] bool showRebornTimeBar = true;
+    [Tooltip("バーの長さ（画面幅に対する割合）")]
+    [SerializeField] float rebornTimeBarWidthRatio = 0.4f;
+    [Tooltip("表示する位置（画面上端からの距離。画面高さに対する割合）。大きくしすぎると連打メッセージと重なる。")]
+    [SerializeField] float rebornTimeYRatio = 0.03f;
+
+    //=====================================================
+    // ■ 16 【リザルト】リザルト画面モード
+    //=====================================================
+
+    //=====================================================
+    // ★追加：リザルト画面モード
+    //   ONの間は、攻撃ボタン（パンチ／キック）以外の操作を受け付けず、移動も制限する。
+    //   ・スティック入力は無視（左右移動・しゃがみ・上下キックの分岐もすべて無効）
+    //   ・ジャンプ／仁王立ち／投げ／必殺技／L1は無効
+    //   ・被弾・ダメージ判定は行わない（攻撃は見た目だけ）
+    //   ・向きの自動変更、押しのけ合い、移動範囲のクランプも行わない（配置した位置のまま動かない）
+    //   パンチ／キックが実際に出るたびに ResultAttackPressed イベントが発行される（ひび割れ演出などが購読する）。
+    //   攻撃のクールダウン（攻撃モーション中）に押したボタンは無視され、イベントも発行されない。
+    //=====================================================
+    [Space(16)]
+    [Header("【リザルト】リザルト画面モード")]
+    [Tooltip("ONにすると、攻撃ボタン（パンチ／キック）以外の操作と移動を無効にする。通常はOFF。\n" +
+             "下のAuto Detect Result SceneがONなら、InGame1V1ResultControllerのあるシーンでは自動的にONになる。")]
+    [SerializeField] bool isResultMode = false;
+    [Tooltip("ONにすると、シーン内にInGame1V1ResultControllerがある時（＝リザルト画面）、自動でリザルト画面モードにする。")]
+    [SerializeField] bool autoDetectResultScene = true;
+
+    //=====================================================
+    // ■ 17 【おまけ】バナナ
+    //=====================================================
+    [Space(16)]
+    [Header("【おまけ】バナナの被り物（Bキー）")]
+    [Tooltip("ONにすると、このキャラクターでBキーによるバナナの被り物の着脱が使えます。")]
+    [SerializeField] bool enableBananaKey = true;
+    [Tooltip("頭に載せるバナナのPrefab")]
+    [SerializeField] GameObject bananaPrefab;
+    [Tooltip("頭ボーンからのずらし量（キャラクター基準：X=右、Y=上、Z=正面）。実行中に変更しても即反映されます。")]
+    [SerializeField] Vector3 bananaPositionOffset = new Vector3(0f, 0.2f, 0f);
+    [Tooltip("バナナの向き補正（キャラクターの正面を基準としたオイラー角）。実行中に変更しても即反映されます。")]
+    [SerializeField] Vector3 bananaRotationOffset = Vector3.zero;
+    [Tooltip("バナナの大きさ倍率（X・Y・Z別。Prefabの元の大きさに掛けます）。実行中に変更しても即反映されます。")]
+    [SerializeField] Vector3 bananaScale = Vector3.one;
+    [Tooltip("ON：被り物のコライダーを取り除く（攻撃・被弾判定や移動の邪魔をしないため。通常はONのまま）。")]
+    [SerializeField] bool bananaRemoveColliders = true;
+
+    //=====================================================
+    // ■ 18 【デバッグ】ログ・Fキー・ダミー・矢印キー
+    //=====================================================
+    [Space(16)]
+    [Header("【デバッグ】ログ出力")]
     [SerializeField] bool enableDebugLog = true; // trueの間だけ本スクリプト内のDebug.Logを出力する（Debug.LogErrorは不具合検知のため常時出力）
 
     // ★変更：F2/F4/F5/F6の各デバッグキーを、キャラクターごとにInspectorでON/OFF選択できるようにする。
     //   以前はF4/F5がPlayerName=="P1"固定、F6は専用のisAlwaysGuardDebugTargetという別名の変数だったが、
     //   命名を統一し、4つとも同じ仕組み（チェックボックスON＝そのキーの対象）で扱う。
-    [Header("デバッグキー 有効設定（キャラクターごとに選択可能）")]
+    [Header("【デバッグ】デバッグキー有効設定（キャラクターごと）")]
     [Tooltip("ONにすると、このキャラクターでF2キー（漢気ゲージデバッグログのON/OFF切替）が使えます。")]
     [SerializeField] bool enableF2DebugKey = true;
     [Tooltip("ONにすると、このキャラクターでF3キー（エフェクト発生ログのON/OFF切替）が使えます。")]
@@ -84,6 +947,25 @@ public class Player : MonoBehaviour
     [Tooltip("F10で表示するデバッグ文字（やられ状態／相手の技のクールタイム）のフォントサイズ。")]
     [SerializeField, Range(8, 48)] int f10DebugFontSize = 18;
 
+    [Header("【デバッグ】ダミー（的）設定")]
+    [SerializeField] bool isDummy = false;
+    [Tooltip("ONの間、ダミーのHPが0になった瞬間に最大値まで回復する（倒れて復活チャレンジに入らない的にする）。")]
+    [SerializeField] bool dummyAutoRefillHp = true;
+    [Tooltip("予約した行動を保持するフレーム数（60F=1秒）。この間に動けるようにならなければ予約を破棄する。0なら実行されるまで保持。")]
+    [SerializeField, Range(0, 600)] int dummyReserveFrames = 120;
+
+    [Header("【デバッグ】矢印キーでアニメーション再生")]
+    [Tooltip("ONにすると、このキャラクターで矢印キー（↑←→↓）によるアニメーション再生が使えます。\n" +
+             "※PlayerInputのキーボード操作で矢印キーを移動(Move)に割り当てている場合、移動も同時に入力される点に注意。")]
+    [SerializeField] bool enableArrowKeyAnimation = false;
+    [Tooltip("ONにすると、このキャラクターに割り当てられたゲームパッドの十字キー（上下左右）でも、下の同じ設定のアニメーションを再生できます。\n" +
+             "※PlayerInputで十字キーをMoveに割り当てている場合、移動も同時に入力される点に注意。")]
+    [SerializeField] bool enableDpadAnimation = false;
+    [SerializeField] ArrowAnimationSetting upArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Up", useTrigger = true };       // ↑キー
+    [SerializeField] ArrowAnimationSetting leftArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Left", useTrigger = true };       // ←キー
+    [SerializeField] ArrowAnimationSetting rightArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Right", useTrigger = true };     // →キー
+    [SerializeField] ArrowAnimationSetting downArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Down", useTrigger = true };   // ↓キー
+
     //=====================================================
     // ★追加：ダミー（的）モード
     //   DummyTargetSpawner（Pキー）が生成したキャラだけONになる。
@@ -93,13 +975,6 @@ public class Player : MonoBehaviour
     //     最初のUpdateで入力が入る（＝人間が押せる最速のタイミング）
     //=====================================================
     public enum DummyAction { None, Jump, Punch }
-
-    [Header("ダミー（的）設定（DummyTargetSpawnerが生成した時だけON）")]
-    [SerializeField] bool isDummy = false;
-    [Tooltip("ONの間、ダミーのHPが0になった瞬間に最大値まで回復する（倒れて復活チャレンジに入らない的にする）。")]
-    [SerializeField] bool dummyAutoRefillHp = true;
-    [Tooltip("予約した行動を保持するフレーム数（60F=1秒）。この間に動けるようにならなければ予約を破棄する。0なら実行されるまで保持。")]
-    [SerializeField, Range(0, 600)] int dummyReserveFrames = 120;
 
     bool dummyReserveJump;
     bool dummyReservePunch;
@@ -124,18 +999,6 @@ public class Player : MonoBehaviour
         [Tooltip("ON：animationNameをTriggerとして発火する／OFF：animationNameのステートを頭から直接再生する")]
         public bool useTrigger = true;
     }
-
-    [Header("矢印キーでアニメーション再生")]
-    [Tooltip("ONにすると、このキャラクターで矢印キー（↑←→↓）によるアニメーション再生が使えます。\n" +
-             "※PlayerInputのキーボード操作で矢印キーを移動(Move)に割り当てている場合、移動も同時に入力される点に注意。")]
-    [SerializeField] bool enableArrowKeyAnimation = false;
-    [Tooltip("ONにすると、このキャラクターに割り当てられたゲームパッドの十字キー（上下左右）でも、下の同じ設定のアニメーションを再生できます。\n" +
-             "※PlayerInputで十字キーをMoveに割り当てている場合、移動も同時に入力される点に注意。")]
-    [SerializeField] bool enableDpadAnimation = false;
-    [SerializeField] ArrowAnimationSetting upArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Up", useTrigger = true };       // ↑キー
-    [SerializeField] ArrowAnimationSetting leftArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Left", useTrigger = true };       // ←キー
-    [SerializeField] ArrowAnimationSetting rightArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Right", useTrigger = true };     // →キー
-    [SerializeField] ArrowAnimationSetting downArrowAnimation = new ArrowAnimationSetting { animationName = "Anim-Down", useTrigger = true };   // ↓キー
 
     // 本スクリプト内のDebug.Log呼び出しはすべてこのメソッド経由にする。
     // enableDebugLogをfalseにすればインスペクターから一括でログ出力を止められる。
@@ -166,62 +1029,6 @@ public class Player : MonoBehaviour
         if (effectDebugLogEnabled) Debug.Log($"[EFFECT] {message}");
     }
 
-    //=====================================================
-    // ★名前
-    //=====================================================
-    public string PlayerName;
-    public string PLayerTagName;
-    //=====================================================
-    // ★移動・向き
-    //=====================================================
-    [Header("移動設定")]
-    public float moveSpeed = 3f;             // 移動速度
-    public float turnSpeed = 15f;            // 向きを変える速さ
-
-    //=====================================================
-    // ★追加：自動向き合い設定
-    //   相手（対人戦はenemyPlayer／対CPU戦はenemy）の方向へ、常に自動で向きを変える。
-    //   ONの間は「移動方向を向く」処理を行わないため、後退する時も相手の方を向いたまま下がる。
-    //   向きはZ軸（P1/P2の間合いが変化する軸）だけで判定する。
-    //=====================================================
-    [Header("自動向き合い設定")]
-    [Tooltip("ONにすると、常に相手の方向へ自動で向きを変える（移動方向は向かない）。OFFにすると従来どおり移動方向を向く。")]
-    [SerializeField] bool enableAutoFacing = true;
-    [Tooltip("相手とのZ軸の距離がこの値より小さい時は向きを変えない（真横で重なった時に左右へ向きがブレ続けるのを防ぐ）。")]
-    [SerializeField] float autoFaceDeadZone = 0.05f;
-    [Tooltip("【CPU戦のみ有効】相手が反対側へ回り込んだ時、このZ距離以上離れて初めて向きを反転させる。密着中の押し合い・ノックバック等で左右が一瞬入れ替わっても反転しないようにするための値。")]
-    [SerializeField] float autoFaceFlipThreshold = 1.0f;
-    [Tooltip("ONにすると、攻撃・投げ・必殺技の最中は向きを変えず、終わってから相手へ向き直す。OFF（既定）なら技の最中でも常に相手を向く。")]
-    [SerializeField] bool lockFacingDuringAction = false;
-
-    // ★追加：バックステップ（相手を向いたまま後ろへ下がる）アニメーション設定
-    //   自動向き合いがONの間、キャラは移動方向ではなく相手の方を向き続ける。
-    //   そのため後退中も「前向き歩き」のモーションのまま滑って見えてしまう。
-    //   後退している間だけAnimatorの"MoveBackward"(Bool)をtrueにして、バックステップ用モーションへ切り替える。
-    [Header("バックステップ設定（自動向き合いON時）")]
-    [Tooltip("ONにすると、自動向き合いがONの間、向いている方向と逆へ移動している時にAnimatorの\"MoveBackward\"(Bool)をtrueにする。\n" +
-             "Animator側で Move=true かつ MoveBackward=true の時にバックステップのモーションへ遷移させてください。")]
-    [SerializeField] bool enableBackStepAnimation = true;
-    [Tooltip("バックステップ（自動向き合いON中に、向いている方向と逆へ下がる時）の移動速度の倍率。1＝前進と同じ速さ、0.5＝半分、1.5＝1.5倍。")]
-    [SerializeField, Range(0.1f, 2f)] float backStepSpeedRatio = 1f;
-
-    //=====================================================
-    // ★追加：リザルト画面モード
-    //   ONの間は、攻撃ボタン（パンチ／キック）以外の操作を受け付けず、移動も制限する。
-    //   ・スティック入力は無視（左右移動・しゃがみ・上下キックの分岐もすべて無効）
-    //   ・ジャンプ／仁王立ち／投げ／必殺技／L1は無効
-    //   ・被弾・ダメージ判定は行わない（攻撃は見た目だけ）
-    //   ・向きの自動変更、押しのけ合い、移動範囲のクランプも行わない（配置した位置のまま動かない）
-    //   パンチ／キックが実際に出るたびに ResultAttackPressed イベントが発行される（ひび割れ演出などが購読する）。
-    //   攻撃のクールダウン（攻撃モーション中）に押したボタンは無視され、イベントも発行されない。
-    //=====================================================
-    [Header("リザルト画面モード")]
-    [Tooltip("ONにすると、攻撃ボタン（パンチ／キック）以外の操作と移動を無効にする。通常はOFF。\n" +
-             "下のAuto Detect Result SceneがONなら、InGame1V1ResultControllerのあるシーンでは自動的にONになる。")]
-    [SerializeField] bool isResultMode = false;
-    [Tooltip("ONにすると、シーン内にInGame1V1ResultControllerがある時（＝リザルト画面）、自動でリザルト画面モードにする。")]
-    [SerializeField] bool autoDetectResultScene = true;
-
     // リザルト画面モード中に、パンチ／キックが実際に出た瞬間（EnterPunch／EnterKick）に発行される。
     // 攻撃のクールダウン中（攻撃モーション中）のボタン押下では発行されない＝発行間隔は攻撃のクールダウンに一致する。
     public static event System.Action<Player> ResultAttackPressed;
@@ -251,154 +1058,6 @@ public class Player : MonoBehaviour
             currentState = PlayerState.Idle;
         }
     }
-    [SerializeField] float moveInputThreshold = 0.03f;    // 左右移動と判定するスティックの入力量
-    [SerializeField] float crouchInputThreshold = -0.43f; // しゃがみ／下キックと判定するスティックの下入力量
-    [SerializeField] float upKickInputThreshold = 0.25f;  // 上キックと判定するスティックの上入力量
-    [SerializeField] float upPunchInputThreshold = 0.25f;    // 上パンチと判定するスティックの上入力量
-    [Tooltip("下パンチと判定するスティックの下入力量。この値以下、かつcrouchInputThresholdより上（しゃがむ手前）の入力で下パンチが出る。しゃがみ入力まで倒すとシャガミパンチになる。")]
-    [SerializeField] float downPunchInputThreshold = -0.2f;
-
-    // ★追加：前進／後退アニメーション（frontMove / BackMove）の再生速度を、
-    //   スティックの倒し具合（moveInput.xの絶対値）に応じて変化させるための範囲設定。
-    //   Animator側で"MoveSpeedMultiplier"という名前のFloatパラメータを作成し、
-    //   frontMove/BackMoveステートのSpeedにこのパラメータを乗算設定しておくこと（設定方法は後述）。
-    [Header("移動アニメーション速度設定")]
-    [SerializeField] float minMoveAnimSpeed = 0.4f;  // スティックを少しだけ倒した時の再生速度倍率
-    [SerializeField] float maxMoveAnimSpeed = 1.4f;  // スティックを最大まで倒した時の再生速度倍率
-
-    // ★追加：実際の移動速度（moveSpeed）もアナログ入力量に応じて可変にするための倍率設定。
-    //   スティックを軽く倒した時にmoveSpeedが0近くまで下がってしまうと「動いていないように見える」ため、
-    //   最低でもmoveSpeedのminMoveSpeedRatio倍は出るようにし、最大までいくとmoveSpeedそのまま(=1.0倍)にする。
-    [SerializeField] [Range(0f, 1f)] float minMoveSpeedRatio = 0.4f; // 入力が最小(閾値ギリギリ)の時のmoveSpeedに対する割合
-
-    //=====================================================
-    // ★移動範囲制限（ワールド座標）
-    //   ステージ外に出ないよう、X/Y/Z各軸ごとにワールド座標の移動可能範囲を制限する。
-    //   通常の移動(Move)だけでなく、ジャンプ等でRigidbodyが動かした結果もLateUpdateで一括して制限する。
-    //=====================================================
-    [Header("移動範囲制限設定（ワールド座標）")]
-    [Tooltip("ワールド座標の各軸の最小値（左端・下端・奥側の限界）")]
-    [SerializeField] Vector3 minPosition = new Vector3(-10f, -10f, -10f);
-    [Tooltip("ワールド座標の各軸の最大値（右端・上端・手前側の限界）")]
-    [SerializeField] Vector3 maxPosition = new Vector3(10f, 10f, 10f);
-    [Tooltip("ONなら、足（P-LeftFoot／P-RightFoot）の位置がminPosition～maxPositionの範囲内に収まるように制限する（範囲を超えた分だけ本体を戻す）。\n" +
-             "OFFなら従来どおり、本体（一番親のTransform＝胴体の当たり判定の位置）を基準に制限する。\n" +
-             "※足が見つからない場合は自動的に本体基準になる。")]
-    [SerializeField] bool limitByFootPosition = true;
-
-    //=====================================================
-    // ★ジャンプ
-    //=====================================================
-    [Header("ジャンプ設定")]
-    public Vector3 force;                    // ジャンプ時にRigidbodyへ加える力
-    // true = 地上にいてジャンプ可能な状態／false = 空中にいる状態
-    // （名前は旧版から変えず互換性を保っているが、意味は「接地フラグ」に近い）
-    public bool Jumpflag = true;
-
-    //=====================================================
-    // ★体力・攻撃力・状態
-    //=====================================================
-    [Header("ステータス")]
-    public int HP = 100;                     // 体力（現在値）
-    public int maxHP = 100;                  // 体力の最大値（F8での全回復・復活時の回復割合の基準になる）
-    public int atk = 10;                     // 現在の攻撃力（直近に出した攻撃の種類・漢気ゲージ・ガード成功で自動計算される。Inspectorの値は初期表示用）
-    public Player.Status Player_status;        // 外部から参照される、プレイヤーの現在の大まかな状態
-
-    //=====================================================
-    // ★各アクションの持続時間（Inspectorで調整可能）
-    //=====================================================
-    [Header("アクション時間設定（フレーム：60フレーム=1秒）")]
-    // ※パンチ／キック／上キック／下キックの拘束時間は、下の「攻撃ごとの設定」（各技のヘッダー）へ移動した。
-    [SerializeField] int guardFrames = 30;    // 仁王立ちの拘束フレーム数
-    [SerializeField] int throwFrames = 90;    // 投げ動作（手を伸ばして掴みに行く）の受付フレーム数。掴み成立後の拘束は「上昇時間＋固定時間」で決まる
-
-    //=====================================================
-    // ★攻撃の種類ごとの攻撃力（Inspectorで個別に調整可能）
-    //   ここに新しい技を追加する場合は、対応するフィールドを増やし、
-    //   GetAttackPower() の switch にもケースを追加すること。
-    //=====================================================
-    // ※パンチ／キック／上キック／下キック／必殺技の攻撃力は、下の「攻撃ごとの設定」（各技のヘッダー）へ移動した。
-    [Header("投げの攻撃力")]
-    [SerializeField] int throwAtk = 5;     // 投げ（つかみ）成立時の固定ダメージ
-    [Tooltip("投げ成立で飛ばされた相手が、着地した後に【やられ状態（行動不能）】になるフレーム数（60F=1秒）。" +
-             "着地した瞬間から数え始める。0だとやられ状態にならない。\n" +
-             "※投げ不成立（掴みタイムアウト）で互いに吹き飛んだ場合は対象外。")]
-    [SerializeField] int throwStunFrames = 30;
-
-    //=====================================================
-    // ★追加：投げ（掴み）仕様変更に伴う詳細設定
-    //   掴み成立→(掴み状態中に脱出できなければ)→投げ飛ばし、という2段階の流れになる。
-    //   ★変更：掴み成立後の拘束時間（掴んでから実際に投げ飛ばすまで）は「上昇時間(grabLiftFrames)＋固定時間(grabHoldFrames)」で決まる。
-    //   throwFramesは「手を伸ばして相手に触れるのを待つ時間（触れないまま終われば空振り）」としてのみ使う
-    //   （Animatorの"Throw-start"モーションの長さと合わせること）。
-    //=====================================================
-    [Header("投げ（掴み）詳細設定")]
-    [Tooltip("HPが0の時に脱出（掴みを振りほどく）までに必要なフレーム数（60F=1秒）。値が大きいほど脱出しにくい＝投げられやすい。")]
-    [SerializeField] int escapeFramesAtZeroHp = 90;
-    [Tooltip("HPが満タンの時に脱出（掴みを振りほどく）までに必要なフレーム数（60F=1秒）。値が小さいほど脱出しやすい＝投げられにくい。")]
-    [SerializeField] int escapeFramesAtFullHp = 24;
-    [Tooltip("掴まれている間、ボタンやスティックを入力する度に、脱出に必要な残り時間からさらに追加で短縮するフレーム数。")]
-    [SerializeField] int escapeReductionFramesPerInput = 9;
-    [Tooltip("投げが成立した瞬間、相手に加える水平方向の初速。攻撃側の移動スティックの倒し方向（前/後）で向きが決まる。")]
-    [SerializeField] float throwHorizontalSpeed = 6f;
-    [Tooltip("投げが成立した瞬間、相手に加える上方向の初速。大きいほど放物線の弧が高くなる。")]
-    [SerializeField] float throwUpSpeed = 5f;
-    [Tooltip("★変更：掴み拘束時間が終わった時点で、掴んでいる側が方向スティックを入力していなかった場合の「投げ不成立」時に、" +
-             "お互いを後方（相手から離れる方向）へ吹き飛ばす水平方向の初速。投げ成立時(throwHorizontalSpeed)より弱めが目安。")]
-    [SerializeField] float grabFailHorizontalSpeed = 3f;
-    [Tooltip("★追加：投げ不成立時に、お互いを後方へ吹き飛ばす上方向の初速。大きいほど放物線の弧が高くなる。")]
-    [SerializeField] float grabFailUpSpeed = 3f;
-    [Tooltip("★追加：掴んでいる間に方向入力（前／後）をした時は、拘束時間の終了を待たずに即座に投げ飛ばす。\n" +
-             "投げ飛ばした後、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
-             "※拘束時間の残りがこれより短ければ、残り時間のほうが使われる。")]
-    [SerializeField] int throwReleaseRecoveryFrames = 20;
-    [Tooltip("★追加：掴みが成立してから、方向入力による即時投げを受け付け始めるまでのフレーム数（60F=1秒）。\n" +
-             "この間は入力しても投げに移行せず、掴んだ状態を保つ。この間の入力は先行入力としては扱わず、\n" +
-             "経過後も入力し続けている（押しっぱなし）場合に投げが決まる。")]
-    [SerializeField] int throwInputStartDelayFrames = 10;
-    [Tooltip("★追加：投げ動作の間、当たり判定をONにする部位。ここでONになった部位が相手の体に接触した瞬間に掴みが成立する。\n" +
-             "既定は左手・左前腕。※投げ中にONになるコライダーは、すべて「掴みの接触」として扱われ、ダメージは発生しない。")]
-    [SerializeField] HitboxSetting throwHitbox = new HitboxSetting { leftHand = true, leftForeArm = true };
-
-    [Header("掴み中の持ち上げ設定（掴まれた相手を上昇→固定）")]
-    [Tooltip("掴みが成立してから、相手を固定位置まで上昇させる時間のフレーム数（60F=1秒）。0なら成立した瞬間に固定位置へ移動する。")]
-    [SerializeField] int grabLiftFrames = 20;
-    [Tooltip("相手が固定位置に到達してから、その位置で固定し続けるフレーム数（60F=1秒）。\n" +
-             "※掴み拘束の全体の長さ ＝ 上昇時間(grabLiftFrames) ＋ この固定時間。この時間が終わると投げ飛ばし／投げ不成立の判定に入る。\n" +
-             "※掴まれた側が脱出に成功した場合は、この時間を待たずに解除される。")]
-    [SerializeField] int grabHoldFrames = 40;
-    [Tooltip("相手を固定する位置。掴んでいる側のルート位置からの相対位置で、掴んでいる側の向きに合わせて回転する（左右どちらを向いていても同じ見た目になる）。\n" +
-             "Z＝前方（向いている方向）へのズレ／Y＝高さ／X＝奥行き（通常は0）。")]
-    [SerializeField] Vector3 grabHoldOffset = new Vector3(0f, 2.5f, 0.5f);
-
-    //=====================================================
-    // ★ガード（仁王立ち）成功時の攻撃力上昇設定
-    //   ★変更：以前は「相手の攻撃力を自分の攻撃力に加算」していたが、
-    //   「次に与える技のダメージ倍率を上げる」方式に変更した。
-    //=====================================================
-    [Header("ガード成功時の攻撃力上昇設定")]
-    [Tooltip("ガード成功時、次に自分が与える技のダメージ倍率。1.5なら次の技のダメージが1.5倍になる。\n" +
-             "（漢気ゲージによる攻撃力補正とは別に、さらに掛け算される）\n" +
-             "倍率は次の攻撃が相手に命中するまで持続する。1以下なら上昇なし。\n" +
-             "★技を出す（命中する）前に続けてガードに成功すると、成功するたびにこの倍率が掛け算で重なっていく（1.5なら 1.5 → 2.25 → 3.375…）。")]
-    [SerializeField] float guardSuccessNextAttackMultiplier = 1.5f;
-    [Tooltip("ガード成功を重ねた時の、倍率の上限。0以下なら上限なし。")]
-    [SerializeField] float guardSuccessMaxMultiplier = 0f;
-
-    //=====================================================
-    // ★ガード（仁王立ち）失敗時のペナルティ設定
-    //   「失敗」＝相手の攻撃を一度も受け止めないまま、仁王立ちの拘束時間が終わった（空ガード）場合。
-    //=====================================================
-    [Header("ガード失敗時のペナルティ設定")]
-    [Tooltip("ガード失敗後、漢気ゲージの増加量にかかる倍率。0.5なら半減。1なら影響なし。")]
-    [Range(0f, 1f)]
-    [SerializeField] float guardFailGaugeGainRate = 0.5f;
-    [Tooltip("ガード失敗後、漢気ゲージの増加率が下がる時間（フレーム数。60F=1秒）。0なら下がらない。")]
-    [SerializeField] int guardFailGaugePenaltyFrames = 180;
-    [Tooltip("ガード失敗直後に受けるダメージにかかる倍率。1.5なら1.5倍。1なら影響なし。")]
-    [SerializeField] float guardFailDamageMultiplier = 1.5f;
-    [Tooltip("ガード失敗直後、受けるダメージが増える時間（フレーム数。60F=1秒）。0なら増えない。")]
-    [SerializeField] int guardFailDamagePenaltyFrames = 60;
 
     private bool guardBlockedThisGuard = false; // 今の仁王立ちで、相手の攻撃を1回でも受け止めたか（失敗判定用）
     private int guardFailGaugeTimer = 0;        // 漢気ゲージ増加率ダウンの残りフレーム数
@@ -431,112 +1090,8 @@ public class Player : MonoBehaviour
         DLog($"[{PlayerName}] ガード失敗：漢気ゲージ増加率×{guardFailGaugeGainRate}を{guardFailGaugeTimer}F／被ダメージ×{guardFailDamageMultiplier}を{guardFailDamageTimer}F");
     }
 
-    //=====================================================
-    // ★ガード（仁王立ち）成功時の、相手へのスタン設定
-    //=====================================================
-    [Header("ガード成功時の相手スタン設定")]
-    [Tooltip("仁王立ちでガードに成功した時、攻撃してきた相手を行動不能（スタン）にするフレーム数（60F=1秒）。" +
-             "この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。0だとスタンさせない。\n" +
-             "※相手が必殺技・投げ（掴み中）・ダウン中などの場合はスタンさせない。")]
-    [SerializeField] int guardSuccessStunFrames = 30;
-
-    //=====================================================
-    // ★根性復活（ダウン後の復活チャレンジ）設定
-    //=====================================================
-    [Header("復活（根性）設定")]
-    [SerializeField] int rebornTimeLimitFrames = 300;  // 復活チャレンジの制限フレーム数（300F=5秒）
-    [Range(0f, 1f)]
-    [SerializeField] float rebornHpRatio = 0.3f;    // 復活成功時に回復するHPの割合（maxHPに対する割合。0.3なら最大HPの3割まで回復）
-    [SerializeField] int mashThresholdBase = 11;    // 必要連打数の基準値
-    [Tooltip("ダウン中の連打に使えるボタンの切り替え。\n" +
-             "ON：どのボタン（ジャンプ・パンチ・キック・仁王立ち・投げ・L1）を押しても連打1回として数える。\n" +
-             "OFF：パンチボタン（Bボタン）だけを連打として数える（他のボタンは無視）。")]
-    [SerializeField] bool mashWithAnyButton = true;  // ★追加：ONならどのボタンでも連打OK／OFFならBボタン（パンチ）のみ
-    [SerializeField] int mashThresholdStep = 3;     // 復活回数が増えるごとに必要連打数が増える量
-
-    //=====================================================
-    // ★しゃがみ時のコライダー変化量
-    //=====================================================
-    [Header("しゃがみ時のコライダー設定")]
-    [SerializeField] float standHeight = 2.0f;
-    [SerializeField] Vector3 standCenter = new Vector3(0, 1.0f, 0);
-    [SerializeField] float crouchHeight = 0.65f;
-    [SerializeField] Vector3 crouchCenter = new Vector3(0, 0.5f, 0);
-
-    //=====================================================
-    // ★ジャンプ中・空中パンチ（Flying-kick）中の本体コライダー設定
-    //   空中にいる間（Jumpflag=false）だけ、本体CapsuleColliderの高さ・中心を上書きする。
-    //   着地すると自動で立ち／しゃがみの設定に戻る。Centerはキャラ基準のローカル座標なので、
-    //   Z（前後）を動かしても左右どちらを向いていても「前方向」へ正しくずれる。
-    //   値は毎フレーム反映されるので、Play中にInspectorを触りながら調整できる。
-    //=====================================================
-    [Header("ジャンプ・空中パンチ時のコライダー設定")]
-    [Tooltip("ONにすると、空中にいる間だけ本体コライダーの高さ・中心を下の値に切り替える。OFFなら従来どおり（立ち／しゃがみの値のまま）。")]
-    [SerializeField] bool enableAirColliderAdjust = true;
-    [Tooltip("ジャンプ中（空中パンチ以外）の本体コライダーの高さ")]
-    [SerializeField] float jumpHeight = 2.0f;
-    [Tooltip("ジャンプ中（空中パンチ以外）の本体コライダーの中心（キャラ基準のローカル座標。Zが前方向）")]
-    [SerializeField] Vector3 jumpCenter = new Vector3(0, 1.0f, 0);
-    [Tooltip("空中パンチ（Flying-kick）中の本体コライダーの高さ")]
-    [SerializeField] float flyingKickColliderHeight = 2.0f;
-    [Tooltip("空中パンチ（Flying-kick）中の本体コライダーの中心（キャラ基準のローカル座標。Zが前方向）")]
-    [SerializeField] Vector3 flyingKickColliderCenter = new Vector3(0, 1.0f, 0);
-
     enum AirColliderProfile { None, Jump, FlyingKick }
     AirColliderProfile airColliderProfile = AirColliderProfile.None; // 今、空中用の値を適用中か
-
-    //=====================================================
-    // ★エフェクト・効果音
-    //=====================================================
-    [Header("エフェクト・SE")]
-    public AudioClip MenBlock_se;            // 仁王立ちガード成功時の効果音
-    public ParticleSystem Men_particle;      // 仁王立ち用のパーティクル
-    public ParticleSystem Hit_particle;      // ヒット時用のパーティクル
-
-    //=====================================================
-    // ★追加：行動SE。パンチ・キック・投げは、まず空振りかどうかを判定し、空振りならmissSeだけ／そうでなければその行動のSEを鳴らす。
-    //   ジャンプ・ジャンプ着地・投げ飛ばし（投げ成立）は空振り判定をせず、そのまま鳴らす。
-    //   Inspectorに、MP3等のAudioClipをドラッグ＆ドロップして設定する。未設定の技は鳴らさない。
-    //   再生には、このGameObjectに AudioSource コンポーネントが必要。
-    //=====================================================
-    [Header("行動SE（パンチ・キック等。MP3のAudioClipを割り当て）")]
-    [Tooltip("投げで相手を掴めた時のSE。掴めなかった時はMiss Seが鳴る。")]
-    [SerializeField] AudioClip throwSe;
-    [Tooltip("ジャンプした時のSE")]
-    [SerializeField] AudioClip jumpSe;
-    [Tooltip("投げが成立し、相手を投げ飛ばした瞬間のSE（掴めた瞬間のThrow Seとは別）")]
-    [SerializeField] AudioClip throwLaunchSe;
-    [Tooltip("ジャンプして地面に着地した時のSE（ジャンプ以外で空中に出た時の着地では鳴らない）")]
-    [SerializeField] AudioClip landSe;
-    [Tooltip("パンチが空振りでなかった（命中した）時のSE。空振りの時はMiss Seが鳴る。")]
-    [SerializeField] AudioClip punchSe;
-    [Tooltip("空中攻撃（飛び蹴り）が空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip flyingKickSe;
-    [Tooltip("通常キックが空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip kickSe;
-    [Tooltip("上キックが空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip upKickSe;
-    [Tooltip("下キックが空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip downKickSe;
-    [Tooltip("上パンチが空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip upPunchSe;
-    [Tooltip("下パンチが空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip downPunchSe;
-    [Tooltip("シャガミパンチが空振りでなかった（命中した）時のSE。")]
-    [SerializeField] AudioClip crouchPunchSe;
-    [Tooltip("攻撃（パンチ・キック・上キック・下キック）が当たらなかった時、または投げで相手を掴めなかった時のSE。空振りの時は、この音だけを鳴らす。")]
-    [SerializeField] AudioClip missSe;
-    [Tooltip("空振りと判定するまでの、攻撃開始からのフレーム数（60F=1秒）。この時間が経っても未命中ならmissSeを鳴らす。\n0＝攻撃モーションが終わった時に鳴らす。\n※空振りと確定した後に命中しても、その攻撃の技SEは鳴らない。")]
-    [SerializeField] int missSeJudgeFrames = 0;
-    [Tooltip("行動SEの音量（0～1）")]
-    [SerializeField, Range(0f, 1f)] float actionSeVolume = 1f;
-
-    [Header("擬音演出（ドカン・ドドン等）")]
-    public HitEffectData punchHitEffectData;   // パンチ（空中攻撃含む）被弾時に出す擬音の設定
-    public HitEffectData kickHitEffectData;    // キック（通常/上/下すべて共通）被弾時に出す擬音の設定
-    public HitEffectData guardHitEffectData;   // 仁王立ちガード成功時に出す擬音の設定（未設定なら出さない）
-    public HitEffectData mashHitEffectData;    // 根性復活の連打1回ごとに出す擬音の設定（未設定なら出さない）
-    public HitEffectData missHitEffectData;    // 攻撃が空振りした時に出す擬音の設定（未設定なら出さない）
 
     // ★追加：被弾擬音を「どのキャラの向き」の反対側に出すか
     public enum HitEffectFacingBasis
@@ -544,56 +1099,9 @@ public class Player : MonoBehaviour
         Attacker, // 攻撃したキャラの向き（左を向いて攻撃したら右へ／右を向いて攻撃したら左へ）
         Victim,   // 被弾したキャラの向き（左を向いている側が殴られたら右へ／右なら左へ）
     }
-    [Tooltip("被弾した時の擬音を、攻撃したキャラ／被弾したキャラのどちらの向きの反対側に出すか。")]
-    [SerializeField] HitEffectFacingBasis hitEffectFacingBasis = HitEffectFacingBasis.Attacker;
-
-    //=====================================================
-    // ★ヒットストップ設定
-    //=====================================================
-    [Header("ヒットストップ設定")]
-    [SerializeField] bool enableHitStop = true;             // ヒットストップ機能を使うかどうか
-    [Tooltip("CPU(Enemy)の攻撃を受けた時など、攻撃側に個別設定が無い場合に使う、通常被弾時のヒットストップのフレーム数（60F=1秒）。\n" +
-             "対人戦でPlayerの攻撃を受けた時は、攻撃者側の「攻撃ごとの設定」のヒットストップ時間が使われる。")]
-    [SerializeField] int hitStopFrames = 5;         // 通常被弾時（CPU等の攻撃側設定が無い場合）に少しだけ動けなくなるフレーム数
-    [SerializeField] int guardHitStopFrames = 3;    // 仁王立ちガード成功時に少しだけ動けなくなるフレーム数
-    [SerializeField] bool freezeAnimatorDuringHitStop = true; // ヒットストップ中はアニメーションも一瞬止めるか
 
     private int hitStopTimer = 0;   // 残りヒットストップフレーム数。0より大きい間は入力処理をすべてスキップする
     private bool pendingHeadHitAnimation = false; // ヒットストップ終了時に被弾アニメーションを再生するか（ガード成功時はfalse）
-
-    // ★追加：被弾アニメーションの二重再生を防ぐための設定。
-    //   以前は、被弾した瞬間にTrigger（Hit／Hit-front／Hit-back）で再生を始めたうえで、
-    //   ヒットストップ終了時にHeadHitステートを頭から再生し直していたため、被弾アニメーションが2回再生されていた。
-    //   今は、被弾アニメーションを1つだけ選んで「ヒットストップが終わった瞬間に1回だけ」再生する。
-    // ★変更：既定をON（トリガーOFF）にした。被弾時にHit／Hit-front／Hit-backのTriggerは一切立てず、
-    //   HeadHitステートを「ヒットストップ終了時（ヒットストップ無しならその場）に1回だけ」直接再生する。
-    //   ※Inspectorでこの項目のチェックを外していた場合は、シリアライズ済みの値(OFF)が優先されるので、チェックを入れ直すこと。
-    [Tooltip("ON（既定）：被弾Trigger（Hit／Hit-front／Hit-back）は立てず、HeadHitステートを1回だけ直接再生する。\n" +
-             "OFF：被弾アニメーションをTrigger（Hit／Hit-front／Hit-back）で、ヒットストップ終了時に1回だけ再生する。")]
-    [SerializeField] bool playHeadHitStateDirectly = true;
-
-    //=====================================================
-    // ★追加：やられアニメーション（攻撃の強さ別・地上／空中別）
-    //   playHeadHitStateDirectly=ON（既定）の時、被弾した瞬間（ヒットストップ終了時）に、
-    //   「受けた技の強さ（弱・中・強）」×「地上で受けたか／空中で受けたか」で、下のAnimatorステートを1回だけ再生する。
-    //   ステート名が空、またはAnimatorに存在しない場合は、空中→地上の同じ強さ→従来の"HeadHit"の順にフォールバックする。
-    //=====================================================
-    [Header("やられアニメーション（攻撃の強さ別）")]
-    [Tooltip("地上で【弱】攻撃を受けた時に再生するAnimatorステート名。")]
-    [SerializeField] string hitStateLight = "HitLight";
-    [Tooltip("地上で【中】攻撃を受けた時に再生するAnimatorステート名。")]
-    [SerializeField] string hitStateMedium = "HitMedium";
-    [Tooltip("地上で【強】攻撃を受けた時に再生するAnimatorステート名。")]
-    [SerializeField] string hitStateHeavy = "HitHeavy";
-    [Header("やられアニメーション（空中で受けた時）")]
-    [Tooltip("空中で【弱】攻撃を受けた時に再生するAnimatorステート名。")]
-    [SerializeField] string airHitStateLight = "AirHitLight";
-    [Tooltip("空中で【中】攻撃を受けた時に再生するAnimatorステート名。")]
-    [SerializeField] string airHitStateMedium = "AirHitMedium";
-    [Tooltip("空中で【強】攻撃を受けた時に再生するAnimatorステート名。")]
-    [SerializeField] string airHitStateHeavy = "AirHitHeavy";
-    [Tooltip("CPU(Enemy)の攻撃を受けた時に使う強さ。Enemy.csには強さの設定が無いため、一律でこの強さとして扱う。")]
-    [SerializeField] AttackStrength enemyAttackStrength = AttackStrength.Medium;
 
     private AttackStrength pendingHitStrength = AttackStrength.Medium; // 再生予約中のやられアニメーションの強さ
     private bool pendingHitInAir = false;                              // 再生予約中のやられアニメーションが空中版か
@@ -669,19 +1177,7 @@ public class Player : MonoBehaviour
         [Tooltip("P-LeftFoot（左足）")] public bool leftFoot;
     }
 
-    [Header("ヤンキー用：頭（P-Head）の当たり判定設定")]
-    [Tooltip("ON：下の各技の「当たり判定」設定に関係なく、パンチ（空中攻撃含む）・キック（通常／上／下）・必殺技を出している間、P-Headの当たり判定も必ずONにする。ヤンキーのみONにしてください。\n" +
-             "OFF：各技の「当たり判定」のチェックボックス設定どおり（P-Headは、その技のheadにチェックを入れた時だけONになる）。\n" +
-             "※投げ（掴み）には適用されない。投げでP-Headを使いたい場合は、投げの「当たり判定」のheadにチェックを入れる。")]
-    [SerializeField] bool enableHeadHitboxOnAttack = false;
-
-    [Header("力士用：体（body）の当たり判定設定")]
-    [Tooltip("ON：下の各技の「当たり判定」設定に関係なく、パンチ（空中攻撃含む）・キック（通常／上／下）・必殺技を出している間、body（体）の当たり判定も必ずONにする。力士のみONにしてください。\n" +
-             "OFF：各技の「当たり判定」のチェックボックス設定どおり（bodyは、その技のbodyにチェックを入れた時だけONになる）。\n" +
-             "※投げ（掴み）には適用されない。投げでbodyを使いたい場合は、投げの「当たり判定」のbodyにチェックを入れる。")]
-    [SerializeField] bool enableBodyHitboxOnAttack = false;
-    [Tooltip("体の当たり判定コライダー（CapsuleCollider）を持つ子オブジェクトの名前。この名前のオブジェクトが見つからないキャラ（力士以外）では、bodyは使われない。")]
-    [SerializeField] string bodyHitboxObjectName = "body";
+    bool pendingSpecialDash; // 必殺技の発生が終わるのを待っている加速の予約
 
 
      //=====================================================
@@ -695,17 +1191,6 @@ public class Player : MonoBehaviour
           [Tooltip("持続フレーム：当たり判定がONの長さ（赤）。0なら技が終わるまでON（従来どおり）")]
           public int activeFrames = 0;
      }
-
-     [Header("技ごとの発生・持続（フレームメーター用）")]
-     [SerializeField] AttackTiming punchTiming = new AttackTiming();
-     [SerializeField] AttackTiming flyingKickTiming = new AttackTiming();
-     [SerializeField] AttackTiming kickTiming = new AttackTiming();
-     [SerializeField] AttackTiming upKickTiming = new AttackTiming();
-     [SerializeField] AttackTiming downKickTiming = new AttackTiming();
-     [SerializeField] AttackTiming upPunchTiming = new AttackTiming();
-     [SerializeField] AttackTiming downPunchTiming = new AttackTiming();
-     [SerializeField] AttackTiming crouchPunchTiming = new AttackTiming();
-     [SerializeField] AttackTiming specialTiming = new AttackTiming();
 
      enum AttackPhase { None, Startup, Active, Recovery }
      AttackPhase attackPhase = AttackPhase.None;
@@ -724,6 +1209,7 @@ public class Player : MonoBehaviour
           {
                EnableAttackHitboxes(hitbox);
                attackPhase = AttackPhase.Active;
+               TryFireSpecialDash(); // ★追加：発生0Fの必殺技は、出した瞬間に加速する
           }
      }
 
@@ -740,12 +1226,29 @@ public class Player : MonoBehaviour
           {
                EnableAttackHitboxes(pendingHitbox);
                attackPhase = AttackPhase.Active;
+               TryFireSpecialDash(); // ★追加：必殺技の発生が終わった瞬間に加速する
           }
           if (attackPhase == AttackPhase.Active && active > 0 && attackElapsedFrames >= startup + active)
           {
                DisableAllHitboxes();
                attackPhase = AttackPhase.Recovery;
           }
+     }
+
+     // ★追加：力士用。必殺技の発生が終わった（当たり判定がONになった）瞬間に、向いている方向へ1回だけ加速する。
+     //   必殺技が途中で中断されていた場合（currentStateがSpecialでない）は、予約を破棄して何もしない。
+     void TryFireSpecialDash()
+     {
+          if (!pendingSpecialDash) return;
+          pendingSpecialDash = false;
+          if (currentState != PlayerState.Special || rb == null) return;
+
+          Vector3 dashDir = transform.forward;
+          dashDir.y = 0f;
+          if (dashDir.sqrMagnitude <= 0.0001f) return;
+
+          rb.AddForce(dashDir.normalized * bodySpecialDashSpeed, ForceMode.VelocityChange);
+          DLog($"[{PlayerName}] 必殺技の前方加速 dir={dashDir.normalized} speed={bodySpecialDashSpeed}");
      }
 
      // FrameMeterが読む公開プロパティ
@@ -769,192 +1272,9 @@ public class Player : MonoBehaviour
           }
      }
 
-     [Header("パンチ（空中攻撃含む）")]
-    [Tooltip("① パンチの攻撃力（ダメージ量）")]
-    [SerializeField] int punchAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。パンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int punchMissFrames = 30;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。パンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
-    [SerializeField] int punchHitFrames = 30;
-    [Tooltip("⑤ パンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
-    [SerializeField] int punchStunFrames = 18;
-    [Tooltip("③ パンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int punchHitStopFrames = 5;
-    [Tooltip("④ パンチを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting punchKnockback = new KnockbackSetting { horizontalSpeed = 2.5f, upSpeed = 0f };
-    [Tooltip("⑦ パンチ（地上）の強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength punchStrength = AttackStrength.Light;
-    [Tooltip("⑦ 空中攻撃（パンチ入力を空中で出した時のFlying-kick）の強さ（弱・中・強）。")]
-    [SerializeField] AttackStrength flyingKickStrength = AttackStrength.Medium;
-    [Tooltip("⑥ パンチ（地上）を出している間、当たり判定をONにする部位。チェックした部位のコライダーが、パンチ中だけONになる。")]
-    [SerializeField] HitboxSetting punchHitbox = new HitboxSetting { rightHand = true };
-    [Tooltip("⑥ 空中攻撃（パンチ入力を空中で出した時のFlying-kick）を出している間、当たり判定をONにする部位。")]
-    [SerializeField] HitboxSetting flyingKickHitbox = new HitboxSetting { leftFoot = true, leftLeg = true, rightFoot = true };
-
-    [Header("上パンチ")]
-    [Tooltip("① 上パンチの攻撃力（ダメージ量）")]
-    [SerializeField] int upPunchAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。上パンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int upPunchMissFrames = 36;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。上パンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。")]
-    [SerializeField] int upPunchHitFrames = 36;
-    [Tooltip("⑤ 上パンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。0だとやられ状態にならない。")]
-    [SerializeField] int upPunchStunFrames = 24;
-    [Tooltip("③ 上パンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int upPunchHitStopFrames = 5;
-    [Tooltip("④ 上パンチを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting upPunchKnockback = new KnockbackSetting { horizontalSpeed = 2f, upSpeed = 4f };
-    [Tooltip("⑦ 上パンチの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength upPunchStrength = AttackStrength.Medium;
-    [Tooltip("⑥ 上パンチを出している間、当たり判定をONにする部位。")]
-    [SerializeField] HitboxSetting upPunchHitbox = new HitboxSetting { rightHand = true, rightForeArm = true };
-
-    [Header("下パンチ")]
-    [Tooltip("① 下パンチの攻撃力（ダメージ量）")]
-    [SerializeField] int downPunchAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。下パンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int downPunchMissFrames = 30;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。下パンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。")]
-    [SerializeField] int downPunchHitFrames = 30;
-    [Tooltip("⑤ 下パンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。0だとやられ状態にならない。")]
-    [SerializeField] int downPunchStunFrames = 20;
-    [Tooltip("③ 下パンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int downPunchHitStopFrames = 5;
-    [Tooltip("④ 下パンチを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting downPunchKnockback = new KnockbackSetting { horizontalSpeed = 2.5f, upSpeed = 0f };
-    [Tooltip("⑦ 下パンチの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength downPunchStrength = AttackStrength.Light;
-    [Tooltip("⑥ 下パンチを出している間、当たり判定をONにする部位。")]
-    [SerializeField] HitboxSetting downPunchHitbox = new HitboxSetting { rightHand = true };
-
-    [Header("シャガミパンチ")]
-    [Tooltip("① シャガミパンチの攻撃力（ダメージ量）")]
-    [SerializeField] int crouchPunchAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。シャガミパンチを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int crouchPunchMissFrames = 27;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。シャガミパンチを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。")]
-    [SerializeField] int crouchPunchHitFrames = 27;
-    [Tooltip("⑤ シャガミパンチを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。0だとやられ状態にならない。")]
-    [SerializeField] int crouchPunchStunFrames = 18;
-    [Tooltip("③ シャガミパンチを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int crouchPunchHitStopFrames = 5;
-    [Tooltip("④ シャガミパンチを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting crouchPunchKnockback = new KnockbackSetting { horizontalSpeed = 2f, upSpeed = 0f };
-    [Tooltip("⑦ シャガミパンチの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength crouchPunchStrength = AttackStrength.Light;
-    [Tooltip("⑥ シャガミパンチを出している間、当たり判定をONにする部位。")]
-    [SerializeField] HitboxSetting crouchPunchHitbox = new HitboxSetting { rightHand = true };
-
-
-    [Header("通常キック")]
-    [Tooltip("① 通常キックの攻撃力（ダメージ量）")]
-    [SerializeField] int kickAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。キックを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int kickMissFrames = 36;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。キックを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
-    [SerializeField] int kickHitFrames = 36;
-    [Tooltip("⑤ 通常キックを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
-    [SerializeField] int kickStunFrames = 24;
-    [Tooltip("③ 通常キックを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int kickHitStopFrames = 5;
-    [Tooltip("④ 通常キックを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting kickKnockback = new KnockbackSetting { horizontalSpeed = 3.5f, upSpeed = 0f };
-    [Tooltip("⑦ 通常キックの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength kickStrength = AttackStrength.Medium;
-    [Tooltip("⑥ 通常キックを出している間、当たり判定をONにする部位。チェックした部位のコライダーが、キック中だけONになる。")]
-    [SerializeField] HitboxSetting kickHitbox = new HitboxSetting { rightFoot = true, rightUpLeg = true, rightLeg = true };
-
-    [Header("上キック")]
-    [Tooltip("① 上キックの攻撃力（ダメージ量）")]
-    [SerializeField] int upKickAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。上キックを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int upKickMissFrames = 42;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。上キックを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
-    [SerializeField] int upKickHitFrames = 42;
-    [Tooltip("⑤ 上キックを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
-    [SerializeField] int upKickStunFrames = 30;
-    [Tooltip("③ 上キックを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int upKickHitStopFrames = 5;
-    [Tooltip("④ 上キックを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting upKickKnockback = new KnockbackSetting { horizontalSpeed = 2f, upSpeed = 5f };
-    [Tooltip("⑦ 上キックの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength upKickStrength = AttackStrength.Heavy;
-    [Tooltip("⑥ 上キックを出している間、当たり判定をONにする部位。チェックした部位のコライダーが、上キック中だけONになる。")]
-    [SerializeField] HitboxSetting upKickHitbox = new HitboxSetting { rightFoot = true, rightLeg = true };
-
-    [Header("下キック")]
-    [Tooltip("① 下キックの攻撃力（ダメージ量）")]
-    [SerializeField] int downKickAtk = 10;
-    [Tooltip("② 攻撃後のクールダウン【空振り時】（拘束フレーム数。60F=1秒）。下キックを出してから、相手に当たらなかった場合に次の行動ができるまでの時間。")]
-    [SerializeField] int downKickMissFrames = 30;
-    [Tooltip("② 攻撃後のクールダウン【命中時】（拘束フレーム数。60F=1秒）。下キックを出してから、相手に当たった場合に次の行動ができるまでの時間（攻撃開始からの合計）。命中した時点で既に経過している時間がこれを超えていれば、即座に行動可能になる。")]
-    [SerializeField] int downKickHitFrames = 30;
-    [Tooltip("⑤ 下キックを当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
-    [SerializeField] int downKickStunFrames = 24;
-    [Tooltip("③ 下キックを当てた時の、相手のヒットストップのフレーム数（60F=1秒）。0だと止まらない。")]
-    [SerializeField] int downKickHitStopFrames = 5;
-    [Tooltip("④ 下キックを当てた時の、相手のノックバック量")]
-    [SerializeField] KnockbackSetting downKickKnockback = new KnockbackSetting { horizontalSpeed = 3f, upSpeed = 0f };
-    [Tooltip("⑦ 下キックの強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength downKickStrength = AttackStrength.Medium;
-    [Tooltip("⑥ 下キックを出している間、当たり判定をONにする部位。チェックした部位のコライダーが、下キック中だけONになる。")]
-    [SerializeField] HitboxSetting downKickHitbox = new HitboxSetting { rightFoot = true, rightLeg = true };
-
-
-    [Header("必殺技（waza）")]
-    [Tooltip("① 必殺技（左足の攻撃判定）が相手に命中した時のダメージ量。パンチ・キック等と同じ仕組みで、" +
-             "漢気ゲージによる攻撃力補正（atkPowerPerBar）もこの値を基準に上乗せされる。")]
-    [SerializeField] int specialAtk = 20;
-    [Tooltip("③ 必殺技を当てた時の、相手のヒットストップのフレーム数（60F=1秒）。多段ヒットごとに毎回かかる点に注意。0だと止まらない。\n" +
-             "※② 必殺技のクールダウン（拘束時間）は、下の「必殺技設定」のspecialFramesで調整する（waza アニメーションの長さと合わせる必要があるため）。")]
-    [SerializeField] int specialHitStopFrames = 5;
-    [Tooltip("④ 必殺技を当てた時の、相手のノックバック量。多段ヒットするため、既定は0（飛ばさない）。")]
-    [SerializeField] KnockbackSetting specialKnockback = new KnockbackSetting { horizontalSpeed = 0f, upSpeed = 0f };
-    [Tooltip("⑦ 必殺技の強さ（弱・中・強）。この技を当てられた相手は、強さに応じたやられアニメーションを再生する。")]
-    [SerializeField] AttackStrength specialStrength = AttackStrength.Heavy;
-    [Tooltip("⑤ 必殺技を当てた時の、相手の【やられ状態（行動不能）】のフレーム数（60F=1秒）。この間、相手は移動・攻撃・ガード・投げ・ジャンプ等が一切できない。やられ中にさらに攻撃が当たった場合は、残り時間とこの値の長い方に延長される。0だとやられ状態にならない。")]
-    [SerializeField] int specialStunFrames = 30;
-    [Tooltip("⑥ 必殺技（waza）を出している間、当たり判定をONにする部位。既定は左足（もも・すね・足）の3箇所。")]
-    [SerializeField] HitboxSetting specialHitbox = new HitboxSetting { leftFoot = true, leftUpLeg = true, leftLeg = true };
-
-    //=====================================================
-    // ★仁王立ち（ガード）成功エフェクト設定
-    //=====================================================
-    [Header("仁王立ち成功エフェクト設定")]
-    [SerializeField] bool enableGuardSuccessEffect = true;   // ガード成功時にエフェクトを出すかどうか
-    [SerializeField] ParticleSystem guardSuccessEffectPrefab; // ガード成功時に生成するパーティクル（未設定なら出さない）
-    [SerializeField] Vector3 guardSuccessEffectOffset = new Vector3(0f, 1.0f, 0f); // 生成位置のオフセット（プレイヤー基準）
-    [SerializeField] float guardSuccessEffectLifetime = 1.0f; // 生成したエフェクトを破棄するまでの時間（秒）
-
-    //=====================================================
-    // ★ガード成功による攻撃力上昇中の持続エフェクト設定
-    //   ガード成功で攻撃力が上昇している間（＝次の自分の攻撃が当たるまで）、
-    //   プレイヤーに追従してループ再生し続けるエフェクト。
-    //=====================================================
-    [Header("攻撃力上昇中エフェクト設定")]
-    [SerializeField] bool enableGuardBuffEffect = true;        // 攻撃力上昇中のエフェクトを出すかどうか
-    [SerializeField] ParticleSystem guardBuffEffectPrefab;     // 上昇中に出し続けるパーティクル（Loopオン推奨・未設定なら出さない）
-    [SerializeField] Vector3 guardBuffEffectOffset = new Vector3(0f, 1.0f, 0f); // 生成位置のオフセット（プレイヤー基準）
-
     private bool isGuardBuffed = false;               // 現在ガード成功による攻撃力上昇中かどうか
     private float guardBuffMultiplier = 1f;            // 現在のガード成功による累積ダメージ倍率（ガード成功のたびに掛け算で増える）
     private ParticleSystem activeGuardBuffEffect;      // 生成中の攻撃力上昇エフェクトの参照（多重生成防止・停止処理用）
-    //=====================================================
-    // ---- 漢気ゲージ(必殺技ゲージ) ----
-    //=====================================================
-    [Header("漢気ゲージ設定")]
-    [Tooltip("ゲージ1本分の最大値")]
-    public float kankiGaugePerBar = 100f;
-    [Tooltip("ゲージの本数(2本分)")]
-    public int kankiGaugeBarCount = 2;
-    [Tooltip("相手に攻撃を当てた（ダメージを与えた）時に増える量")]
-    public float gaugeGainOnHit = 15f;
-    [Tooltip("仁王立ちでガードに成功した時に増える量")]
-    public float gaugeGainOnGuard = 10f;
-    [Tooltip("後退（相手から離れる方向へ移動）している間、1秒あたりに減る量")]
-    public float gaugeLossOnRetreat = 5f;
-    [Tooltip("ゲージ1本(満タン)につき上昇する基礎攻撃力倍率。0.25なら1本で+25%（実際のダメージ＝基礎攻撃力倍率×技の攻撃力）")]
-    public float atkPowerPerBar = 0.25f;
 
     // 現在の合計ゲージ量(0 ? kankiGaugePerBar * kankiGaugeBarCount)
     private float kankiGauge = 0f;
@@ -962,51 +1282,8 @@ public class Player : MonoBehaviour
     // ゲージによる補正がかかる前の、素の攻撃力
     private int baseAtk;
 
-    //=====================================================
-    // ★追加：漢気ゲージが1本以上たまっている間、自身の中心に出し続けるエフェクト設定
-    //   ゲージ1本分(kankiGaugePerBar)以上 → 表示開始／1本分未満になった → 停止（自然にフェードアウト）
-    //=====================================================
-    [Header("漢気ゲージ充填中エフェクト設定")]
-    [SerializeField] bool enableKankiChargeEffect = true;          // ゲージ充填中エフェクトを出すかどうか
-    [Tooltip("ゲージが1本以上たまっている間、出し続けるパーティクル（Loopオン推奨・未設定なら出さない）")]
-    [SerializeField] ParticleSystem kankiChargeEffectPrefab;       //ゲージが溜まっている時のエフェクト(上部分)
-    [SerializeField] ParticleSystem kankiChargeEffectPrefab_Ground;//ゲージが溜まっている時のエフェクト(下部分)
-    [Tooltip("プレイヤー基準の生成位置。キャラクターの体の中心あたりになるよう調整してください。")]
-    [SerializeField] Vector3 kankiChargeEffectOffset = new Vector3(0f, 0.0f, 0f);
-
-    [Tooltip("ONにすると、パーティクルの発生位置がプレイヤーと一緒に動く（Local）。OFFだと発生済みの粒は移動時にその場へ置き去りになる（World）。")]
-    [SerializeField] bool kankiChargeEffectFollowLocal = true;
     private ParticleSystem activeKankiChargeEffect; // 生成中のエフェクト参照（多重生成防止・停止処理用）
     private ParticleSystem activeKankiChargeEffect_Ground; // 生成中のエフェクト参照（多重生成防止・停止処理用）
-
-    //=====================================================
-    // ★追加：漢気復活（ダウン中に漢気ゲージを消費して、連打せずに即座に復活する）設定
-    //   ダウン中（復活チャレンジの制限時間内）にL1ボタンを押すと、漢気ゲージを消費してその場で復活する。
-    //   復活後は一定時間（reviveAtkBuffFrames）、攻撃力が上昇し、その間は専用エフェクトを出し続ける。
-    //=====================================================
-    [Header("漢気復活設定（ゲージ消費の即時復活）")]
-    [Tooltip("ONにすると、ダウン中にL1ボタンで漢気ゲージを消費して即座に復活できる。")]
-    [SerializeField] bool enableKankiRevive = true;
-    [Tooltip("漢気復活で消費する漢気ゲージの本数。1ならゲージ1本分(kankiGaugePerBar)を消費する。消費分のゲージがたまっていない時は復活できない。")]
-    [SerializeField] int kankiReviveBarCost = 1;
-    [Tooltip("復活後の攻撃力の倍率。1.5なら攻撃力が1.5倍（+50%）、2なら2倍。1以下にすると上昇しない。漢気ゲージ本数による補正と掛け合わせて計算される。")]
-    [SerializeField] float reviveAtkMultiplier = 1.5f;
-    [Tooltip("復活後に攻撃力上昇が続くフレーム数（60F=1秒。600F=10秒）。この間は攻撃力上昇エフェクトも出続ける。")]
-    [SerializeField] int reviveAtkBuffFrames = 600;
-
-    [Header("漢気復活エフェクト設定")]
-    [Tooltip("復活した瞬間に1回だけ出すパーティクル（未設定なら出さない）")]
-    [SerializeField] ParticleSystem kankiReviveEffectPrefab;
-    [SerializeField] ParticleSystem kankiReviveEffectPrefab_Ground;
-    [Tooltip("プレイヤー基準の生成位置")]
-    [SerializeField] Vector3 kankiReviveEffectOffset = new Vector3(0f, 1.0f, 0f);
-    [Tooltip("生成した復活エフェクトを破棄するまでの時間（秒）")]
-    [SerializeField] float kankiReviveEffectLifetime = 2.0f;
-    [Tooltip("攻撃力上昇中に出し続けるパーティクル（未設定なら出さない）。Loopの設定に関わらず上昇中は自動でループさせ、上昇が終わると止まる。")]
-    [SerializeField] ParticleSystem reviveBuffEffectPrefab;
-    [SerializeField] ParticleSystem reviveBuffEffectPrefab_Ground;
-    [Tooltip("プレイヤー基準の生成位置")]
-    [SerializeField] Vector3 reviveBuffEffectOffset = new Vector3(0f, 1.0f, 0f);
 
     private bool wantKankiRevive = false;           // ダウン中にL1が押された（漢気復活の要求）
     private bool isReviveBuffed = false;            // 漢気復活による攻撃力上昇中かどうか
@@ -1014,63 +1291,11 @@ public class Player : MonoBehaviour
     private ParticleSystem activeReviveBuffEffect;  // 生成中の攻撃力上昇エフェクトの参照（多重生成防止・停止処理用）
     private ParticleSystem activeReviveBuffEffect_Ground;  // 生成中の攻撃力上昇エフェクトの参照（多重生成防止・停止処理用）
 
-    //=====================================================
-    // ---- 必殺技（漢気ゲージ消費） ----
-    //=====================================================
-    [Header("必殺技設定")]
-    [Tooltip("必殺技を発動するために必要な漢気ゲージ量。デフォルトはゲージ満タン(2本分)。")]
-    public float specialRequiredGauge = 200f;
-
-    [Tooltip("必殺技発動で消費する漢気ゲージ量。")]
-    public float specialGaugeCost = 200f;
-
-    // ※必殺技の攻撃力(specialAtk)は、「攻撃ごとの設定」の「必殺技（waza）」ヘッダーへ移動した。
-
-    [Tooltip("必殺技発動中の拘束フレーム数(60F=1秒)。既定値は180フレーム（3秒）。\n" +
-             "この間は攻撃・ガード・投げ・ジャンプ・必殺技の再発動は一切できず、移動のみ可能。\n" +
-             "また、この間は相手からの攻撃を一切受け付けない（無敵）。\n" +
-             "「waza」トリガーで再生される必殺技アニメーションの長さと同じフレーム数に合わせること。")]
-    [SerializeField] int specialFrames = 180;
-
-    [Header("必殺技演出（任意設定）")]
-    [Tooltip("必殺技発動時に鳴らす効果音（未設定なら鳴らさない）")]
-    [SerializeField] AudioClip specialSe;
-    [Tooltip("必殺技発動時に生成するパーティクル（未設定なら出さない）")]
-    [SerializeField] ParticleSystem specialEffectPrefab;
-
-    [SerializeField] Vector3 specialEffectOffset = new Vector3(0f, 1.0f, 0f);
-    [SerializeField] float specialEffectLifetime = 1.5f;
-
-    //=====================================================
-    // ★追加：Bキーでバナナの被り物を頭の上に載せる／外す
-    //=====================================================
-    [Header("バナナの被り物（Bキー）")]
-    [Tooltip("ONにすると、このキャラクターでBキーによるバナナの被り物の着脱が使えます。")]
-    [SerializeField] bool enableBananaKey = true;
-    [Tooltip("頭に載せるバナナのPrefab")]
-    [SerializeField] GameObject bananaPrefab;
-    [Tooltip("頭ボーンからのずらし量（キャラクター基準：X=右、Y=上、Z=正面）。実行中に変更しても即反映されます。")]
-    [SerializeField] Vector3 bananaPositionOffset = new Vector3(0f, 0.2f, 0f);
-    [Tooltip("バナナの向き補正（キャラクターの正面を基準としたオイラー角）。実行中に変更しても即反映されます。")]
-    [SerializeField] Vector3 bananaRotationOffset = Vector3.zero;
-    [Tooltip("バナナの大きさ倍率（X・Y・Z別。Prefabの元の大きさに掛けます）。実行中に変更しても即反映されます。")]
-    [SerializeField] Vector3 bananaScale = Vector3.one;
-    [Tooltip("ON：被り物のコライダーを取り除く（攻撃・被弾判定や移動の邪魔をしないため。通常はONのまま）。")]
-    [SerializeField] bool bananaRemoveColliders = true;
     GameObject activeBanana; // 現在載せているバナナ（載せていなければnull）
     Transform bananaAnchor;  // バナナの取り付け先（頭）
     Vector3 bananaBaseScale = Vector3.one; // Prefab本来の大きさ
     // ★追加：Cキーで切り替えるデバッグ。ONの間、攻撃の当たり判定がONのフレームだけバナナを表示する（Bキーで載せている時のみ）
     bool bananaShowOnlyDuringHitbox = false;
-
-    //=====================================================
-    // ★外部参照
-    //=====================================================
-    [Header("参照")]
-    public Enemy enemy;                              // 対戦相手（敵）
-    public Player enemyPlayer;
-    public Animator animator;                         // プレイヤーのAnimator
-    public FightingCameraController fightingCamera;   // 演出用カメラ
 
     //=====================================================
     // ★内部状態
@@ -1126,12 +1351,6 @@ public class Player : MonoBehaviour
     const string GuardParam = "Guard"; // ★仁王立ちアニメーション用のAnimatorパラメータ名（Trigger）
     bool hasGuardSuccessParam;       // ★変更：Animatorに"Guard-success"(Bool)が存在するか（存在する時だけ値を送る）
     const string GuardSuccessParam = "Guard-success"; // ★変更：仁王立ち成功（ガード成功）アニメーション用のAnimatorパラメータ名（Bool：ガード成功でtrue／ガード成功アニメーション終了でfalse）
-    // ★追加：ガード成功アニメーション(Bool)を「アニメーション終了時にOFF」にするための管理
-    [Header("仁王立ち成功アニメーション（Guard-success Bool）")]
-    [Tooltip("ガード成功アニメーションのAnimatorステート名（レイヤー0）。このステートの再生が終わった（normalizedTimeが1に達した／別ステートへ移った）時に、\"Guard-success\"(Bool)をfalseに戻す。")]
-    [SerializeField] string guardSuccessStateName = "Guard-success";
-    [Tooltip("Boolをtrueにしてから、このフレーム数が経ってもアニメーションが始まらなかった場合に、保険として強制的にfalseへ戻す（60F=1秒）。")]
-    [SerializeField] int guardSuccessAnimTimeoutFrames = 180;
     bool guardSuccessAnimActive;     // Guard-success(Bool)をtrueにしていて、終了待ちの最中か
     bool guardSuccessAnimEntered;    // その間に、ガード成功のステートへ実際に入ったか
     int guardSuccessAnimStartFrame;  // Boolをtrueにした時のCurrentFrame（タイムアウト判定用）
@@ -1140,42 +1359,8 @@ public class Player : MonoBehaviour
     private int debugGuardTimer = 0; // ★F6：次の仁王立ちまでの残りフレーム数
     bool rebornCamStarted;           // 根性復活のクローズアップカメラを開始済みか
 
-    //=====================================================
-    // ★追加：ダウン関連のアニメーション（開始／ダウン中／復活／復活失敗）
-    //   ・ダウン開始：Trigger。ダウンした瞬間に1回だけ立てる
-    //   ・ダウン中　：Bool。ダウンしている間ずっとtrue、復活／死亡で必ずfalseに戻す
-    //   ・復活　　　：Trigger。復活成功（連打・漢気復活・F4デバッグ復活）の瞬間に立てる
-    //   ・復活失敗　：Trigger。制限時間内に復活できず力尽きた（Dead）瞬間に立てる
-    //   パラメータ名はInspectorで変更できる。空にするとその演出は何もしない。
-    //   Animatorに存在しない名前を指定した場合も警告を出さずに無視する。
-    //=====================================================
-    [Header("ダウン時のアニメーション（Animatorのパラメータ名）")]
-    [Tooltip("ダウンした瞬間に1回だけ立てるTrigger名。")]
-    [SerializeField] string downStartTrigger = "Down-start";
-    [Tooltip("ダウンしている間ずっとtrueにするBool名（復活／死亡でfalseに戻る）。")]
-    [SerializeField] string downBoolParam = "Down";
-    [Tooltip("根性復活・漢気復活に成功した瞬間に立てるTrigger名。")]
-    [SerializeField] string downReviveTrigger = "Down-revive";
-    [Tooltip("制限時間内に復活できず力尽きた（Dead）瞬間に立てるTrigger名。")]
-    [SerializeField] string downFailTrigger = "Down-fail";
     bool downAnimPlayed;             // ダウン中で、ダウン開始アニメーションを開始済みか（復活／死亡でfalseに戻る）
 
-    //=====================================================
-    // ★追加：復活後の停止／同時ダウン時のUI
-    //=====================================================
-    [Header("復活後の停止（自分・相手ともに動けない）")]
-    [Tooltip("復活に成功した瞬間から、自分・相手ともに動けなくなるフレーム数（60F=1秒）。\n" +
-             "この間、カメラは復活したキャラの正面の引きの画を映す。")]
-    [SerializeField] int rebornStandUpFreezeFrames = 180;
-    [Tooltip("ONにすると、復活後の停止中は、復活していない側（相手＝P2／CPU）を非表示にする。復活演出のカメラに相手が映り込むのを防ぐ。")]
-    [SerializeField] bool hideOpponentDuringRebornFreeze = true;
-    [Tooltip("ONにすると、同時ダウン後の復活でも、復活していない側（まだダウン中の相手）を停止中は非表示にする。\n" +
-             "OFFなら、同時ダウン後の復活では従来どおり相手を非表示にしない。")]
-    [SerializeField] bool hideOpponentOnDualDownReborn = true;
-
-    [Header("復活後のスポーン位置リセット（お互いにスポーン地点へ戻す）")]
-    [Tooltip("ONにすると、復活後の停止が終わった瞬間に、復活した側と相手の両方を、それぞれのスポーン位置（開始時の座標）へ戻す。")]
-    [SerializeField] bool enableRebornReturnToSpawn = true;
     bool pendingRebornReturnToSpawn; // 復活後の停止が終わったらスポーン位置へ戻す予約
 
     // スポーン位置（Startで記録する開始時のワールド座標）
@@ -1189,21 +1374,9 @@ public class Player : MonoBehaviour
     readonly System.Collections.Generic.List<UnityEngine.Renderer> hiddenOpponentRenderers
         = new System.Collections.Generic.List<UnityEngine.Renderer>();                  // 復活停止中に非表示にしている相手のRenderer
 
-    [Header("ダウン中の相手の非表示")]
-    [Tooltip("ONにすると、自分がダウン中（根性復活チャレンジ中）の間、相手キャラクターを完全に非表示にする。\n" +
-             "ダウン時のクローズアップカメラに相手が被るのを防ぐ。復活・死亡・同時ダウンになると再表示される。")]
-    [SerializeField] bool hideOpponentWhileDown = true;
     readonly System.Collections.Generic.List<UnityEngine.Renderer> downHiddenOpponentRenderers
         = new System.Collections.Generic.List<UnityEngine.Renderer>();   // ダウン中に非表示にしている相手のRenderer
 
-    [Header("同時ダウン時のUI（P1・P2の両方がダウンした時）")]
-    [Tooltip("同時ダウン中は、カメラの引き（クローズアップ）をせず通常カメラのままにし、\n" +
-             "制限時間・ボタン画像・残り連打数をP1は画面左、P2は画面右に表示する。")]
-    [SerializeField] bool enableDualDownLayout = true;
-    [Tooltip("同時ダウン時、P1のUIを表示する横位置（画面幅に対する割合。0.25＝左半分の中央）")]
-    [SerializeField, Range(0f, 1f)] float dualDownLeftXRatio = 0.25f;
-    [Tooltip("同時ダウン時、P2のUIを表示する横位置（画面幅に対する割合。0.75＝右半分の中央）")]
-    [SerializeField, Range(0f, 1f)] float dualDownRightXRatio = 0.75f;
     bool canThrow = true;            // 投げの多重発生を防ぐフラグ
     bool throwReaching;              // ★追加：投げ動作中で、まだ掴みが成立しておらず手の当たり判定の接触を待っている間（接触した瞬間にfalseになる）
 
@@ -1318,26 +1491,6 @@ public class Player : MonoBehaviour
                  "allowMultiHitがOFFの間はこの値に関わらず常に1回として扱われます。")]
         [Min(1)] public int maxHitCount = 1;
     }
-
-    [Header("多段ヒット設定（攻撃の種類ごと）")]
-    [Tooltip("パンチ（空中攻撃含む）の多段ヒット設定")]
-    [SerializeField] MultiHitSetting punchMultiHit = new MultiHitSetting();
-    [Tooltip("通常キックの多段ヒット設定")]
-    [SerializeField] MultiHitSetting kickMultiHit = new MultiHitSetting();
-    [Tooltip("上キックの多段ヒット設定")]
-    [SerializeField] MultiHitSetting upKickMultiHit = new MultiHitSetting();
-    [Tooltip("下キックの多段ヒット設定")]
-    [SerializeField] MultiHitSetting downKickMultiHit = new MultiHitSetting();
-    [Tooltip("上パンチの多段ヒット設定")]
-    [SerializeField] MultiHitSetting upPunchMultiHit = new MultiHitSetting();
-    [Tooltip("下パンチの多段ヒット設定")]
-    [SerializeField] MultiHitSetting downPunchMultiHit = new MultiHitSetting();
-    [Tooltip("シャガミパンチの多段ヒット設定")]
-    [SerializeField] MultiHitSetting crouchPunchMultiHit = new MultiHitSetting();
-    [Tooltip("必殺技（waza／左足攻撃）の多段ヒット設定。既定でON（180フレーム＝3秒間で最大5回まで命中可能）。")]
-    [SerializeField] MultiHitSetting specialMultiHit = new MultiHitSetting { allowMultiHit = true, maxHitCount = 5 };
-    [Tooltip("必殺技が命中してから、次のヒットが有効になるまでのクールタイム（フレーム）。多段ヒットの連続ヒット間隔を制御する。")]
-    [SerializeField] int specialHitCooldownFrames = 6;
 
     // 現在の攻撃で、既に何回ヒットが確定したか。EnterPunch/EnterKick等、新しい攻撃の開始時に0へリセットする。
     private int hitCountThisAttack = 0;
@@ -2542,23 +2695,6 @@ public class Player : MonoBehaviour
         ClampPositionWithinBounds();
     }
 
-    //=====================================================
-    // ★プレイヤー同士の押しのけ合い設定
-    //   P1・P2の胴体コライダー(Player_Collider)同士が重なった時に、
-    //   物理エンジン任せにせず自前で押しのけ合う処理。
-    //   移動(Move)がRigidbody物理ではなくtransform.Translateで直接位置を動かしているため、
-    //   Unity標準の衝突応答だけでは正しく押し返されず、すり抜けたり上に乗れてしまったりする。
-    //   この処理は「XZ平面上の水平距離」だけを見て押し合うため、
-    //   相手の真上に乗った状態でも横方向へ押し出され続け、結果的に滑り落ちるようになる。
-    //=====================================================
-    [Header("プレイヤー同士の押しのけ合い設定")]
-    [Tooltip("ONにすると、P1・P2の胴体コライダーが重なった時にお互いを押しのけ合います。")]
-    [SerializeField] bool enablePlayerPush = true;
-    [Tooltip("押しのけ判定に使う、コライダー同士の間に余分に確保する隙間（大きいほど早めに反発し始める）")]
-    [SerializeField] float pushSkinWidth = 0.02f;
-    [Tooltip("1秒間に押しのけられる最大距離。大きいほど瞬時に離れ、小さいほどじわっと押し出される")]
-    [SerializeField] float maxPushSpeed = 20f;
-
     // 胴体コライダー同士が重なっている時に、水平方向(Z軸)へ押し出す。
     //   ・対人戦(enemyPlayer)：P1・P2がお互いに半分ずつ押しのける。
     //   ・★追加：CPU戦(enemy)：Enemyは押しのけ処理を持たないため、Player側だけが重なり分を全て押し戻す。
@@ -2889,69 +3025,9 @@ public class Player : MonoBehaviour
         wantKankiRevive = false;
     }
 
-    //-----------------------------------------------------
-    // ダウン中の連打プロンプト表示
-    //-----------------------------------------------------
-    // ダウン（根性復活チャレンジ）中だけ、画面に大きく連打を促すメッセージを表示する。
-    // ※OnGUIによる簡易実装のため、split-screen等で複数Playerが同時に描画される構成の場合は
-    //   表示位置が重なる可能性がある。その場合はCanvas+UI Textでの実装に置き換えること。
-    [Header("復活連打メッセージ設定")]
-    [SerializeField] bool showMashPrompt = true;               // ダウン中に連打メッセージを表示するか
-    [SerializeField] string mashPromptText = "ボタンを連打しろ！"; // 表示する文言（どのボタンでもOK）
-    [SerializeField] int mashPromptFontSize = 64;               // 文字サイズ
-    [SerializeField] Color mashPromptColor = Color.yellow;      // 文字色
-
-    // ★追加：残り連打回数を画面中央に大きく表示するための設定。
-    //   押すごとに（mashCountが増えるごとに）GetRemainingMashCount()の値が減っていく。
-    [Header("残り連打回数表示設定")]
-    [SerializeField] bool showMashRemainingCount = true;        // 残り連打回数の数字を表示するか
-    [SerializeField] int mashRemainingFontSize = 150;            // 数字のフォントサイズ（Inspectorで調整可能）
-    [SerializeField] Color mashRemainingColor = Color.white;    // 数字の色
-    [SerializeField] float mashRemainingYRatio = 0.42f;         // 数字を表示するY位置（画面高さに対する割合。中央付近）
-
-    // ★追加：連打を促すボタン画像（押していない時／押した時の2枚）を差し込むための設定。
-    //   ダウン中に何かボタンを押すたびに「押した画像」へ切り替わり、少し経つと「押していない画像」へ戻る。
-    //   ※Inspectorに画像（Texture）を割り当てると表示される。未設定なら何も表示しない。
-    //   ※画像のImport Settingsは「Sprite (2D and UI)」のままでも、「Default」でもよい。
-    [Header("復活連打ボタン画像設定")]
-    [SerializeField] bool showMashButtonImage = true;            // 連打ボタン画像を表示するか
-    [Tooltip("ボタンを押していない時の画像（mash_button_normal.png）をここに入れる")]
-    [SerializeField] Texture2D mashButtonNormalImage;            // ★画像の差し込み口①：押していない時
-    [Tooltip("ボタンを押した時の画像（mash_button_pressed.png）をここに入れる")]
-    [SerializeField] Texture2D mashButtonPressedImage;           // ★画像の差し込み口②：押した時
-    [Tooltip("「押した画像」を出すフレーム数。1回出したら、連打がどれだけ速くてもこの時間で必ず終わらせる。")]
-    [SerializeField] int mashButtonPressedFrames = 4;
-    [Tooltip("「押していない画像」を最低限出すフレーム数。押した画像の後に必ずこの時間だけ挟むので、連打中でも押しっぱなしに見えない。")]
-    [SerializeField] int mashButtonReleaseMinFrames = 3;
-    [Tooltip("画像の大きさ（画面の高さに対する割合）。0.22なら画面高さの22%の正方形で表示する。")]
-    [SerializeField] float mashButtonSizeRatio = 0.22f;
-    [Tooltip("画像を表示するX位置（画面幅に対する割合。0.5で中央）")]
-    [SerializeField] float mashButtonXRatio = 0.5f;
-    [Tooltip("画像を表示するY位置（画面高さに対する割合。数字より下に出すため0.72付近）")]
-    [SerializeField] float mashButtonYRatio = 0.72f;
-
     bool mashButtonVisualPressed;   // 今「押した画像」を出しているか
     int mashButtonStateEndFrame;   // 今の見た目（押した／押していない）を最低限維持する終了フレーム（CurrentFrame）
     bool mashButtonPendingPress;    // 押された要求が溜まっている（押していない画像を挟んでから、次の押した画像にする）
-
-    // ★追加：ダウン中（復活チャレンジ中）に、復活の制限時間（残り秒数）を画面上部に表示するための設定。
-    //   制限時間は上の「復活（根性）設定」のrebornTimeLimitFramesで、残りフレーム = rebornTimeLimitFrames - rebornTimer。
-    [Header("復活制限時間表示設定")]
-    [Tooltip("ダウン中に、復活の制限時間（残り秒数）を画面上部に表示するか")]
-    [SerializeField] bool showRebornTimeLimit = true;
-    [Tooltip("残り秒数の前に付ける文言")]
-    [SerializeField] string rebornTimeLabel = "復活まで";
-    [SerializeField] int rebornTimeFontSize = 56;                        // 文字サイズ
-    [SerializeField] Color rebornTimeColor = Color.white;                // 通常時の色
-    [Tooltip("残り時間がこのフレーム数以下になったら、色を変えて点滅させる")]
-    [SerializeField] int rebornTimeLowThresholdFrames = 90;
-    [SerializeField] Color rebornTimeLowColor = new Color(1f, 0.2f, 0.2f, 1f); // 残りわずかの時の色
-    [Tooltip("文字の下に、残り時間に応じて短くなるバーを表示するか")]
-    [SerializeField] bool showRebornTimeBar = true;
-    [Tooltip("バーの長さ（画面幅に対する割合）")]
-    [SerializeField] float rebornTimeBarWidthRatio = 0.4f;
-    [Tooltip("表示する位置（画面上端からの距離。画面高さに対する割合）。大きくしすぎると連打メッセージと重なる。")]
-    [SerializeField] float rebornTimeYRatio = 0.03f;
 
     // ★追加：復活の制限時間（残り秒数）を画面上部に表示する。OnGUIから、ダウン中だけ呼ばれる。
     void DrawRebornTimeLimit(float blink, float centerX, bool dualLayout)
@@ -4902,6 +4978,10 @@ public class Player : MonoBehaviour
         //   PlayerState.Idleへ戻るまで次の技は出せない（＝アニメーションが終わるまで次の技を出せない）。
         //   specialFramesは"waza"アニメーションの実際の長さと一致させること。
         animator.SetTrigger("waza");
+
+        // ★追加：力士用。body当たり判定ON設定（enableBodyHitboxOnAttack）の時は、必殺技の「発生」（specialTiming.startupFrames）が
+        //   終わって当たり判定がONになった瞬間に、向いている方向へ加速する（発生中は加速しない）。ここでは予約だけ行う。
+        pendingSpecialDash = enableBodyHitboxOnAttack && bodySpecialDashSpeed > 0f;
 
         // 左足（3箇所）の攻撃用当たり判定をON。オフに戻す処理はTickBusyState()の
         // 拘束時間終了処理（DisableAllHitboxes）で他の技と共通して行われる。
