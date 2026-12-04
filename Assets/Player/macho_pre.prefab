@@ -1327,7 +1327,7 @@ MonoBehaviour:
   Player_status: 0
   guardFrames: 30
   throwFrames: 90
-  throwAtk: 20
+  throwAtk: 80
   throwStunFrames: 30
   escapeFramesAtZeroHp: 90
   escapeFramesAtFullHp: 24
@@ -1444,7 +1444,7 @@ MonoBehaviour:
   specialTiming:
     startupFrames: 0
     activeFrames: 0
-  punchAtk: 75
+  punchAtk: 85
   punchMissFrames: 40
   punchHitFrames: 40
   punchStunFrames: 9
@@ -1484,7 +1484,7 @@ MonoBehaviour:
     leftUpLeg: 1
     leftLeg: 1
     leftFoot: 0
-  upPunchAtk: 45
+  upPunchAtk: 90
   upPunchMissFrames: 45
   upPunchHitFrames: 45
   upPunchStunFrames: 24
@@ -1532,7 +1532,7 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  crouchPunchAtk: 30
+  crouchPunchAtk: 50
   crouchPunchMissFrames: 27
   crouchPunchHitFrames: 27
   crouchPunchStunFrames: 18
@@ -1556,7 +1556,7 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  kickAtk: 50
+  kickAtk: 80
   kickMissFrames: 55
   kickHitFrames: 55
   kickStunFrames: 12
@@ -1580,7 +1580,7 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  upKickAtk: 60
+  upKickAtk: 85
   upKickMissFrames: 60
   upKickHitFrames: 60
   upKickStunFrames: 15
@@ -1604,7 +1604,7 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  downKickAtk: 50
+  downKickAtk: 75
   downKickMissFrames: 60
   downKickHitFrames: 60
   downKickStunFrames: 12
@@ -1628,7 +1628,7 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  specialAtk: 100
+  specialAtk: 150
   specialHitStopFrames: 5
   specialKnockback:
     horizontalSpeed: 2
