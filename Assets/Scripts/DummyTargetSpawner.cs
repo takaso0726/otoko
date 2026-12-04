@@ -22,6 +22,9 @@ public class DummyTargetSpawner : MonoBehaviour
     [SerializeField] Vector3 spawnDirection = new Vector3(0f, 0f, 1f);
     [Tooltip("基準プレイヤーからダミーまでの距離。")]
     [SerializeField] float spawnDistance = 3f;
+    [Tooltip("ONにすると、GameMNGの2P枠（p2）が空の時だけ、ダミーを2Pとして登録する。\n" +
+             "（フレームメーター・HPバー・カメラ追従は、GameMNGのp1/p2を見ているため。本物の2Pがいる時は差し替えない）")]
+    [SerializeField] bool registerAsP2WhenEmpty = true;
 
     [Header("ダミーを操作するキー（押すと行動を予約し、動ける最速のフレームで実行）")]
     [SerializeField] Key jumpKey = Key.UpArrow;
@@ -60,6 +63,10 @@ public class DummyTargetSpawner : MonoBehaviour
         if (dummy != null) Destroy(dummy.gameObject);
 
         Player owner = FindOwner();
+        GameMNG mng = FindAnyObjectByType<GameMNG>();
+        // 2P枠が空（または前回のダミー）の時だけ、ダミーを2Pとして登録する
+        bool takeP2Slot = registerAsP2WhenEmpty && owner != null && mng != null
+                          && (mng.p2 == null || mng.p2.IsDummy);
         Vector3 dir = spawnDirection.sqrMagnitude > 0.0001f ? spawnDirection.normalized : Vector3.forward;
         Vector3 pos = owner != null ? owner.transform.position + dir * spawnDistance : transform.position;
         Quaternion rot = owner != null ? Quaternion.LookRotation(-dir, Vector3.up) : Quaternion.identity; // 基準プレイヤーの方を向く
@@ -73,7 +80,8 @@ public class DummyTargetSpawner : MonoBehaviour
         PlayerInput pi = d.GetComponent<PlayerInput>();
         if (pi != null) pi.enabled = false;
         d.SetDummyMode(true);
-        d.PlayerName = "Dummy";
+        d.PlayerName = takeP2Slot ? "P2" : "Dummy"; // GameMNGは"P1"/"P2"の名前でHPバー等を振り分けている
+        if (takeP2Slot) d.PLayerTagName = "P2";
         d.transform.SetPositionAndRotation(pos, rot);
 
         d.transform.SetParent(null, true); // ここでAwakeが走る
@@ -89,6 +97,17 @@ public class DummyTargetSpawner : MonoBehaviour
         }
 
         dummy = d;
+
+        if (takeP2Slot)
+        {
+            var cam = FindAnyObjectByType<FightingCameraController>();
+            if (cam != null)
+            {
+                d.fightingCamera = cam;
+                cam.RegisterTarget(d.transform);
+            }
+            mng.SetPlayers(owner, d, cam); // フレームメーター・HPバーなどがダミーを2Pとして扱えるようにする
+        }
     }
 
     Player FindOwner()
