@@ -232,7 +232,7 @@ public class GameMNG : MonoBehaviour
                 // HPバーを現在出ているキャラクターに設定する
                 if (E_HPbar != null && e1 != null) E_HPbar.value = e1.HP;
                 break;
-
+            case "InGameCPU":
             case "InGame1v1":
             case "TrainingRoom": // ★追加：トレーニングルームも対人戦と同じ初期化（2P=Live・対戦結果リセット）
                 // HPバーを現在出ているキャラクターに設定する
@@ -372,7 +372,7 @@ public class GameMNG : MonoBehaviour
                 CheckGameResult(player1Status);
                 CheckGameResult(player2Status);
                 break;
-
+            case "InGameCPU":
             case "InGame1v1":
             case "TrainingRoom": // ★追加：トレーニングルームも勝者をMatchResultに書き込み、Judgmentへ遷移する
                 // ★追加：オプション／メニューボタンでポーズメニューを開閉する

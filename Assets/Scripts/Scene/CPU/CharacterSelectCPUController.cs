@@ -52,6 +52,7 @@ public class CharacterSelectCPUController : MonoBehaviour
     {
         PickPlayer,   // 1Pがキャラを選んでいる
         PickCpu,      // （PlayerChoosesのみ）1PがCPUのキャラを選んでいる
+        PickDifficulty, // 1PがCPUの難易度を選んでいる（CPUのキャラ確定後）
         Roulette      // ルーレット演出中（1Pのランダム枠、CPUのランダム枠／Randomモード）
     }
 
@@ -144,12 +145,22 @@ public class CharacterSelectCPUController : MonoBehaviour
     [Header("CPU設定")]
     [Tooltip("CPUのキャラの決め方。PlayerChooses=1Pが自分で選ぶ（「ランダム枠」を選ぶとルーレットで決まる）／Random=常にルーレット演出で自動決定。")]
     [SerializeField] CpuPickMode cpuPickMode = CpuPickMode.PlayerChooses;
-    [Tooltip("CPUの強さ。CpuBattleSession.Difficulty に保存されるので、インゲーム側のCPUのAIがこの値を読んで強さを変える。")]
+    [Tooltip("CPUの強さ（初期選択）。難易度選択画面では、この値がカーソルの初期位置になり、選んだ結果で上書きされて CpuBattleSession.Difficulty に保存される。「Skip Difficulty Select」がONならこの値がそのまま使われる。")]
     [SerializeField] CpuBattleSession.CpuDifficulty cpuDifficulty = CpuBattleSession.CpuDifficulty.Normal;
     [Tooltip("ONにすると、CPUのキャラが決まる前から、CPU側のドアップ・名前・パラメーターに初期位置のキャラを表示しておく。OFFなら、決まるまでCPU側の表示は空になる（相手が分からない演出）。")]
     [SerializeField] bool showCpuPreviewBeforePick = false;
     [Tooltip("ONにすると、選択結果を従来の CharacterSelectController.CharacterSelectionResult にも書き込む（1P=プレイヤー、2P=CPU）。既存のインゲーム側がそちらを読んでいる場合はONのままにする。")]
     [SerializeField] bool writeLegacyResult = true;
+
+    [Header("難易度選択（CPUのキャラ確定後に表示）")]
+    [Tooltip("ONにすると難易度選択画面を出さず、上の Cpu Difficulty をそのまま使う（従来どおりの動き）。")]
+    [SerializeField] bool skipDifficultySelect = false;
+    [Tooltip("難易度選択中だけ表示するパネル（Inspectorで非アクティブにしておく）。「難易度を選んでください」の文字や、Easy/Normal/Hard のボタン画像などをまとめた親オブジェクト。未設定でも動く。")]
+    [SerializeField] GameObject difficultyPanel;
+    [Tooltip("難易度選択用のカーソル。Difficulty Anchors の位置へ移動する。未設定でも動く（見た目が変わらないだけ）。")]
+    [SerializeField] RectTransform difficultyCursor;
+    [Tooltip("各難易度の位置（UI要素）。【必ず Easy / Normal / Hard の順で3つ】割り当てる。左右キー（縦並びなら上下キー）で選び、決定で確定する。")]
+    [SerializeField] RectTransform[] difficultyAnchors;
 
     [Header("ルーレット演出（ランダム枠を決定した時／CPUが Random モードの時）")]
     [Tooltip("ルーレットが回り続ける時間（秒）。")]
@@ -206,6 +217,9 @@ public class CharacterSelectCPUController : MonoBehaviour
 
     bool isTransitioning;
     bool initialized;
+    int difficultyIndex;            // 難易度選択中のカーソル位置（0=Easy / 1=Normal / 2=Hard）
+    Coroutine difficultyCursorRoutine;
+    const int DifficultyCount = 3;
     bool sameMarkShown; // 同キャラ用READYマークを表示中か
     Phase phase;
     Coroutine p1CursorRoutine;
@@ -232,7 +246,9 @@ public class CharacterSelectCPUController : MonoBehaviour
         phase = Phase.PickPlayer;
         p1CursorRoutine = null;
         cpuCursorRoutine = null;
+        difficultyCursorRoutine = null;
         HideSameCharacterReadyMark();
+        HideDifficultyUI();
 
         if (playBgmOnEnable) PlayBGM();
 
@@ -304,6 +320,7 @@ public class CharacterSelectCPUController : MonoBehaviour
         SetReadyMarkActive(player1, false);
         SetReadyMarkActive(cpu, false);
         HideSameCharacterReadyMark();
+        HideDifficultyUI();
         SetCursorVisible(player1, true);
         SetCursorVisible(cpu, false);
 
@@ -352,6 +369,7 @@ public class CharacterSelectCPUController : MonoBehaviour
 
         if (phase == Phase.PickPlayer) UpdatePickPlayer(dir, decide, cancel);
         else if (phase == Phase.PickCpu) UpdatePickCpu(dir, decide, cancel);
+        else if (phase == Phase.PickDifficulty) UpdatePickDifficulty(dir, decide, cancel);
 
         if (isTransitioning) return; // 戻る遷移／CPUのキャラ決定による遷移が始まった場合
 
@@ -468,8 +486,116 @@ public class CharacterSelectCPUController : MonoBehaviour
         PlaySE(decideSE);
         RefreshReadyMarks();
 
-        // 1P・CPUの両方が決定したので、遷移演出へ
-        StartCoroutine(BothReadyAndTransition());
+        // 1P・CPUの両方のキャラが決定したので、難易度選択へ（スキップ設定ならそのまま遷移演出へ）
+        EnterDifficultyPhase();
+    }
+
+    // ---- 難易度選択 ----
+    // CPUのキャラが確定した後に入る。左右（縦並びなら上下）で選び、決定で確定→遷移演出へ。Bボタンでキャラ選びへ戻る。
+    void EnterDifficultyPhase()
+    {
+        if (skipDifficultySelect)
+        {
+            StartCoroutine(BothReadyAndTransition());
+            return;
+        }
+
+        phase = Phase.PickDifficulty;
+        difficultyIndex = Mathf.Clamp((int)cpuDifficulty, 0, DifficultyCount - 1);
+
+        if (difficultyAnchors == null || difficultyAnchors.Length < DifficultyCount)
+        {
+            Debug.LogWarning("[CharacterSelectCPUController] Difficulty Anchors が3つ（Easy/Normal/Hard）設定されていません。カーソルの見た目は変わりませんが、選択自体は動きます。", this);
+        }
+
+        if (difficultyPanel != null) difficultyPanel.SetActive(true);
+        if (difficultyCursor != null)
+        {
+            difficultyCursor.gameObject.SetActive(true);
+            RectTransform a = GetDifficultyAnchor(difficultyIndex);
+            if (a != null) difficultyCursor.position = a.position;
+        }
+    }
+
+    void UpdatePickDifficulty(Vector2Int dir, bool decide, bool cancel)
+    {
+        if (cancel)
+        {
+            CancelDifficultyPick();
+            return;
+        }
+
+        // 右・下 = 次、左・上 = 前（横並び・縦並びのどちらのレイアウトでも使える）
+        int step = 0;
+        if (dir.x > 0) step = 1;
+        else if (dir.x < 0) step = -1;
+        else if (dir.y < 0) step = 1;
+        else if (dir.y > 0) step = -1;
+
+        if (step != 0)
+        {
+            int next = Mathf.Clamp(difficultyIndex + step, 0, DifficultyCount - 1);
+            if (next != difficultyIndex)
+            {
+                difficultyIndex = next;
+                cpuDifficulty = (CpuBattleSession.CpuDifficulty)difficultyIndex;
+                PlaySE(moveSE);
+
+                RectTransform a = GetDifficultyAnchor(difficultyIndex);
+                if (difficultyCursor != null && a != null)
+                {
+                    if (difficultyCursorRoutine != null) StopCoroutine(difficultyCursorRoutine);
+                    difficultyCursorRoutine = StartCoroutine(MoveCursorSmooth(difficultyCursor, a.position));
+                }
+            }
+        }
+
+        if (decide)
+        {
+            cpuDifficulty = (CpuBattleSession.CpuDifficulty)difficultyIndex;
+            PlaySE(decideSE);
+            if (difficultyCursorRoutine != null) { StopCoroutine(difficultyCursorRoutine); difficultyCursorRoutine = null; }
+            StartCoroutine(BothReadyAndTransition()); // ここで SaveSelectionResult() が cpuDifficulty を保存する
+        }
+    }
+
+    // Bボタン：難易度選択をやめて、1つ前（CPUのキャラ選び／Randomモードなら1Pのキャラ選び）へ戻る
+    void CancelDifficultyPick()
+    {
+        PlaySE(backSE);
+        HideDifficultyUI();
+
+        cpu.decided = false;
+        SetReadyMarkActive(cpu, false);
+        HideSameCharacterReadyMark();
+
+        if (cpuPickMode == CpuPickMode.PlayerChooses)
+        {
+            EnterCpuPickPhase();
+        }
+        else
+        {
+            SetCursorVisible(cpu, false);
+            if (!showCpuPreviewBeforePick) HideSelectionDisplay(cpu);
+
+            player1.decided = false;
+            SetReadyMarkActive(player1, false);
+            SetCursorVisible(player1, true);
+            phase = Phase.PickPlayer;
+        }
+    }
+
+    RectTransform GetDifficultyAnchor(int index)
+    {
+        if (difficultyAnchors == null || index < 0 || index >= difficultyAnchors.Length) return null;
+        return difficultyAnchors[index];
+    }
+
+    void HideDifficultyUI()
+    {
+        if (difficultyCursorRoutine != null) { StopCoroutine(difficultyCursorRoutine); difficultyCursorRoutine = null; }
+        if (difficultyPanel != null) difficultyPanel.SetActive(false);
+        if (difficultyCursor != null) difficultyCursor.gameObject.SetActive(false);
     }
 
     // 方向入力に応じて、そのプレイヤー（1P／CPU側）のカーソルを動かす。
@@ -587,7 +713,7 @@ public class CharacterSelectCPUController : MonoBehaviour
 
         if (cpuRouletteEndPause > 0f) yield return new WaitForSeconds(cpuRouletteEndPause);
 
-        yield return BothReadyAndTransition();
+        EnterDifficultyPhase(); // 難易度選択へ（スキップ設定ならそのまま遷移演出へ）
     }
 
     // ルーレット中、カーソルを指定キャラへ瞬間移動させて、ドアップ等の表示も切り替える

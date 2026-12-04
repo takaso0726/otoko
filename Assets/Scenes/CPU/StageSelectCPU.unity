@@ -565,7 +565,7 @@ MonoBehaviour:
     preview: {fileID: 0}
     previewPrefab: {fileID: 2954841337150888446, guid: 4e227e0f354b5af49bcbe9179115593c, type: 3}
     previewSpawnPoint: {fileID: 1848241042}
-    sceneName: InGame1v1
+    sceneName: InGameCPU
     selectedSprite: {fileID: 21300000, guid: ec4ea267aeac50646867424e8f915399, type: 3}
   - stageName: TrainingRoom
     anchor: {fileID: 322923910}
@@ -573,7 +573,7 @@ MonoBehaviour:
     preview: {fileID: 21300000, guid: ab4affb5d49221a4c97dc0265669d0dc, type: 3}
     previewPrefab: {fileID: 5421454684043368515, guid: 6c89b2c6d6f591c4a86ed5c7c9631355, type: 3}
     previewSpawnPoint: {fileID: 1654999073}
-    sceneName: TrainingRoom
+    sceneName: TrainingRoomCPU
     selectedSprite: {fileID: 21300000, guid: d40798a93823de7489cf05a30958990b, type: 3}
   cursorPrefab: {fileID: 1868714580}
   cursorOffset: {x: 80, y: -160}

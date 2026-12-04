@@ -682,10 +682,6 @@ public class Player : MonoBehaviour
     [SerializeField] bool enableBodyHitboxOnAttack = false;
     [Tooltip("体の当たり判定コライダー（CapsuleCollider）を持つ子オブジェクトの名前。この名前のオブジェクトが見つからないキャラ（力士以外）では、bodyは使われない。")]
     [SerializeField] string bodyHitboxObjectName = "body";
-    [Tooltip("力士用：必殺技（ult）の発生（Special Timingの Startup Frames）が終わった瞬間に、向いている方向へ与える初速（m/s）。発生中は加速しない。上の「enableBodyHitboxOnAttack」がONの時だけ有効。0なら加速しない。\n" +
-             "※止まるまでの距離はRigidbodyのDragや地面の摩擦に左右される。")]
-    [SerializeField] float bodySpecialDashSpeed = 8f;
-    bool pendingSpecialDash; // 必殺技の発生が終わるのを待っている加速の予約
 
 
      //=====================================================
@@ -728,7 +724,6 @@ public class Player : MonoBehaviour
           {
                EnableAttackHitboxes(hitbox);
                attackPhase = AttackPhase.Active;
-               TryFireSpecialDash(); // ★追加：発生0Fの必殺技は、出した瞬間に加速する
           }
      }
 
@@ -745,29 +740,12 @@ public class Player : MonoBehaviour
           {
                EnableAttackHitboxes(pendingHitbox);
                attackPhase = AttackPhase.Active;
-               TryFireSpecialDash(); // ★追加：必殺技の発生が終わった瞬間に加速する
           }
           if (attackPhase == AttackPhase.Active && active > 0 && attackElapsedFrames >= startup + active)
           {
                DisableAllHitboxes();
                attackPhase = AttackPhase.Recovery;
           }
-     }
-
-     // ★追加：力士用。必殺技の発生が終わった（当たり判定がONになった）瞬間に、向いている方向へ1回だけ加速する。
-     //   必殺技が途中で中断されていた場合（currentStateがSpecialでない）は、予約を破棄して何もしない。
-     void TryFireSpecialDash()
-     {
-          if (!pendingSpecialDash) return;
-          pendingSpecialDash = false;
-          if (currentState != PlayerState.Special || rb == null) return;
-
-          Vector3 dashDir = transform.forward;
-          dashDir.y = 0f;
-          if (dashDir.sqrMagnitude <= 0.0001f) return;
-
-          rb.AddForce(dashDir.normalized * bodySpecialDashSpeed, ForceMode.VelocityChange);
-          DLog($"[{PlayerName}] 必殺技の前方加速 dir={dashDir.normalized} speed={bodySpecialDashSpeed}");
      }
 
      // FrameMeterが読む公開プロパティ
@@ -2359,7 +2337,7 @@ public class Player : MonoBehaviour
             return;
         }
         // ここから下は「操作入力の受付」なので、コントローラー未割り当てなら止める
-        if (!isDummy && playerInput != null && !playerInput.enabled) // ★変更：ダミーはPlayerInputを無効化して生成するため対象外
+        if (!isDummy && !isAiControlled && playerInput != null && !playerInput.enabled) // ★変更：ダミーはPlayerInputを無効化して生成するため対象外
         {
             ClearInputIntents();
             return;
@@ -2824,6 +2802,80 @@ public class Player : MonoBehaviour
 
         DLog($"[{PlayerName}] {keyLabel}キー：アニメーション再生 {setting.animationName}（{(setting.useTrigger ? "Trigger" : "State")}）");
     }
+
+    //=====================================================
+    // ★追加：CPU AI（PlayerCPU.cs）用の公開API
+    //   AIは人間のボタン入力と同じ「意図フラグ」を立てるだけ。実際の行動・当たり判定・ダメージは既存処理がそのまま行う。
+    //=====================================================
+    bool isAiControlled;
+    public bool IsAiControlled => isAiControlled;
+
+    public enum AiButton { Jump, Punch, Kick, Guard, Throw, Special }
+
+    public void SetAiControlled(bool on)
+    {
+        isAiControlled = on;
+        if (!on) moveInput = Vector2.zero;
+    }
+
+    // 左スティック相当。x: +1で+Z方向／-1で-Z方向、y: -1でしゃがみ（下パンチ・下キック系）／+1で上パンチ・上キック
+    public void AiSetMove(Vector2 v)
+    {
+        moveInput = isResultMode ? Vector2.zero : v;
+    }
+
+    // ボタン押下。HP<=0（ダウン中）は、人間と同じく「根性復活の連打」として数える。
+    public void AiPress(AiButton b)
+    {
+        if (!isAiControlled || isResultMode) return;
+
+        if (HP <= 0)
+        {
+            if (b == AiButton.Punch) RegisterMash();
+            else if (b == AiButton.Special)
+            {
+                wantKankiRevive = true;
+                if (mashWithAnyButton) RegisterMash();
+            }
+            else if (mashWithAnyButton) RegisterMash();
+            return;
+        }
+
+        switch (b)
+        {
+            case AiButton.Jump:    wantJump = true;    break;
+            case AiButton.Punch:   wantPunch = true;   break;
+            case AiButton.Kick:    wantKick = true;    break;
+            case AiButton.Guard:   wantGuard = true;   break;
+            case AiButton.Throw:   wantThrow = true;   break;
+            case AiButton.Special: wantSpecial = true; break;
+        }
+    }
+
+    // 自由に動ける状態（待機／移動／しゃがみ）か
+    public bool AiCanAct =>
+        currentState == PlayerState.Idle || currentState == PlayerState.Move || currentState == PlayerState.Crouch;
+
+    // 攻撃・投げ・必殺技の最中か（相手の攻撃を見てガードする判断に使う）
+    public bool AiIsBusyAttacking =>
+        currentState == PlayerState.Punch      || currentState == PlayerState.UpPunch
+     || currentState == PlayerState.DownPunch  || currentState == PlayerState.CrouchPunch
+     || currentState == PlayerState.Kick       || currentState == PlayerState.UpKick
+     || currentState == PlayerState.DownKick   || currentState == PlayerState.Throw
+     || currentState == PlayerState.Special;
+
+    public bool AiIsGuarding => currentState == PlayerState.Guard;
+
+    // やられ・掴まれ・吹っ飛び・ダウン中など、何もできない状態か
+    public bool AiIsHelpless =>
+        currentState == PlayerState.Stunned || currentState == PlayerState.Grabbed
+     || currentState == PlayerState.Thrown  || currentState == PlayerState.KnockedDown
+     || currentState == PlayerState.Dead;
+
+    public bool AiIsInAir => !Jumpflag;
+    public bool AiCanUseSpecial => CanUseSpecial();
+    public Transform AiOpponent => GetOpponentTransform();
+    public Player AiOpponentPlayer => enemyPlayer;
 
     // 1フレームで消費しなかった意図フラグを毎フレーム末尾でクリアする
     void ClearInputIntents()
@@ -4850,10 +4902,6 @@ public class Player : MonoBehaviour
         //   PlayerState.Idleへ戻るまで次の技は出せない（＝アニメーションが終わるまで次の技を出せない）。
         //   specialFramesは"waza"アニメーションの実際の長さと一致させること。
         animator.SetTrigger("waza");
-
-        // ★追加：力士用。body当たり判定ON設定（enableBodyHitboxOnAttack）の時は、必殺技の「発生」（specialTiming.startupFrames）が
-        //   終わって当たり判定がONになった瞬間に、向いている方向へ加速する（発生中は加速しない）。ここでは予約だけ行う。
-        pendingSpecialDash = enableBodyHitboxOnAttack && bodySpecialDashSpeed > 0f;
 
         // 左足（3箇所）の攻撃用当たり判定をON。オフに戻す処理はTickBusyState()の
         // 拘束時間終了処理（DisableAllHitboxes）で他の技と共通して行われる。
