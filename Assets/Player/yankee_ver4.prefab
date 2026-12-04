@@ -1541,6 +1541,9 @@ MonoBehaviour:
   enableF8DebugKey: 1
   enableF10DebugKey: 1
   f10DebugFontSize: 18
+  isDummy: 0
+  dummyAutoRefillHp: 1
+  dummyReserveFrames: 120
   enableArrowKeyAnimation: 0
   enableDpadAnimation: 0
   upArrowAnimation:
@@ -1576,7 +1579,7 @@ MonoBehaviour:
   maxMoveAnimSpeed: 1.4
   minMoveSpeedRatio: 0.4
   minPosition: {x: -10, y: 0.2, z: -10}
-  maxPosition: {x: 10, y: 10, z: 10}
+  maxPosition: {x: 10, y: 30, z: 10}
   limitByFootPosition: 1
   force: {x: 0, y: 500, z: 0}
   Jumpflag: 0
@@ -1676,35 +1679,35 @@ MonoBehaviour:
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
   punchTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 10
+    activeFrames: 12
   flyingKickTiming:
     startupFrames: 0
     activeFrames: 0
   kickTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 10
+    activeFrames: 20
   upKickTiming:
     startupFrames: 0
     activeFrames: 0
   downKickTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 10
+    activeFrames: 20
   upPunchTiming:
     startupFrames: 0
     activeFrames: 0
   downPunchTiming:
-    startupFrames: 0
-    activeFrames: 0
+    startupFrames: 10
+    activeFrames: 5
   crouchPunchTiming:
     startupFrames: 0
     activeFrames: 0
   specialTiming:
-    startupFrames: 0
-    activeFrames: 0
-  punchAtk: 10
-  punchMissFrames: 15
-  punchHitFrames: 15
+    startupFrames: 10
+    activeFrames: 60
+  punchAtk: 65
+  punchMissFrames: 30
+  punchHitFrames: 30
   punchStunFrames: 9
   punchHitStopFrames: 2
   punchKnockback:
@@ -1713,7 +1716,7 @@ MonoBehaviour:
   punchStrength: 0
   flyingKickStrength: 1
   punchHitbox:
-    head: 0
+    head: 1
     body: 0
     rightArm: 0
     rightForeArm: 0
@@ -1742,9 +1745,9 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 1
     leftFoot: 1
-  upPunchAtk: 10
-  upPunchMissFrames: 36
-  upPunchHitFrames: 36
+  upPunchAtk: 65
+  upPunchMissFrames: 10
+  upPunchHitFrames: 20
   upPunchStunFrames: 24
   upPunchHitStopFrames: 5
   upPunchKnockback:
@@ -1766,7 +1769,7 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  downPunchAtk: 10
+  downPunchAtk: 60
   downPunchMissFrames: 30
   downPunchHitFrames: 30
   downPunchStunFrames: 20
@@ -1776,11 +1779,11 @@ MonoBehaviour:
     upSpeed: 0
   downPunchStrength: 0
   downPunchHitbox:
-    head: 0
+    head: 1
     body: 0
     rightArm: 0
     rightForeArm: 0
-    rightHand: 1
+    rightHand: 0
     rightUpLeg: 0
     rightLeg: 0
     rightFoot: 0
@@ -1814,9 +1817,9 @@ MonoBehaviour:
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  kickAtk: 60
-  kickMissFrames: 18
-  kickHitFrames: 18
+  kickAtk: 45
+  kickMissFrames: 30
+  kickHitFrames: 30
   kickStunFrames: 12
   kickHitStopFrames: 2
   kickKnockback:
@@ -1824,23 +1827,23 @@ MonoBehaviour:
     upSpeed: 5
   kickStrength: 1
   kickHitbox:
-    head: 0
+    head: 1
     body: 0
     rightArm: 0
     rightForeArm: 0
     rightHand: 0
-    rightUpLeg: 1
-    rightLeg: 1
-    rightFoot: 1
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
     leftArm: 0
     leftForeArm: 0
     leftHand: 0
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  upKickAtk: 80
-  upKickMissFrames: 21
-  upKickHitFrames: 21
+  upKickAtk: 45
+  upKickMissFrames: 30
+  upKickHitFrames: 30
   upKickStunFrames: 15
   upKickHitStopFrames: 2
   upKickKnockback:
@@ -1848,23 +1851,23 @@ MonoBehaviour:
     upSpeed: 10
   upKickStrength: 2
   upKickHitbox:
-    head: 0
+    head: 1
     body: 0
     rightArm: 0
     rightForeArm: 0
     rightHand: 0
     rightUpLeg: 0
-    rightLeg: 1
-    rightFoot: 1
+    rightLeg: 0
+    rightFoot: 0
     leftArm: 0
     leftForeArm: 0
     leftHand: 0
     leftUpLeg: 0
     leftLeg: 0
     leftFoot: 0
-  downKickAtk: 20
-  downKickMissFrames: 15
-  downKickHitFrames: 15
+  downKickAtk: 50
+  downKickMissFrames: 30
+  downKickHitFrames: 30
   downKickStunFrames: 12
   downKickHitStopFrames: 2
   downKickKnockback:
@@ -1872,14 +1875,14 @@ MonoBehaviour:
     upSpeed: 0
   downKickStrength: 1
   downKickHitbox:
-    head: 0
+    head: 1
     body: 0
     rightArm: 0
     rightForeArm: 0
     rightHand: 0
     rightUpLeg: 0
-    rightLeg: 1
-    rightFoot: 1
+    rightLeg: 0
+    rightFoot: 0
     leftArm: 0
     leftForeArm: 0
     leftHand: 0
@@ -1894,7 +1897,7 @@ MonoBehaviour:
   specialStrength: 2
   specialStunFrames: 10
   specialHitbox:
-    head: 0
+    head: 1
     body: 0
     rightArm: 0
     rightForeArm: 0
@@ -1905,9 +1908,9 @@ MonoBehaviour:
     leftArm: 0
     leftForeArm: 0
     leftHand: 0
-    leftUpLeg: 1
-    leftLeg: 1
-    leftFoot: 1
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
   enableGuardSuccessEffect: 1
   guardSuccessEffectPrefab: {fileID: 8365365947410503083, guid: 3e810419a41d2184da2046cdec7abe38, type: 3}
   guardSuccessEffectOffset: {x: 0, y: 1.98, z: 0}
@@ -1945,7 +1948,7 @@ MonoBehaviour:
   specialEffectOffset: {x: 0, y: 0, z: 0}
   specialEffectLifetime: 2.45
   enableBananaKey: 1
-  bananaPrefab: {fileID: 0}
+  bananaPrefab: {fileID: 3694328444151948466, guid: 7cc9bc7e9dbd27b49bf7d041962724de, type: 3}
   bananaPositionOffset: {x: 0, y: 0.2, z: 0}
   bananaRotationOffset: {x: 0, y: 0, z: 0}
   bananaScale: {x: 1, y: 1, z: 1}
@@ -1964,6 +1967,7 @@ MonoBehaviour:
   hideOpponentDuringRebornFreeze: 1
   hideOpponentOnDualDownReborn: 1
   enableRebornReturnToSpawn: 1
+  hideOpponentWhileDown: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75

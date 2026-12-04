@@ -34,7 +34,7 @@ ModelImporter:
       name: DownPunch
       takeName: Take 001
       internalID: 1827226128182048838
-      firstFrame: 0
+      firstFrame: 10
       lastFrame: 60
       wrapMode: 0
       orientationOffsetY: 0
