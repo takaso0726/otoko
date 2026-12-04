@@ -85,6 +85,30 @@ public class Player : MonoBehaviour
     [SerializeField, Range(8, 48)] int f10DebugFontSize = 18;
 
     //=====================================================
+    // ★追加：ダミー（的）モード
+    //   DummyTargetSpawner（Pキー）が生成したキャラだけONになる。
+    //   ・PlayerInputが無効でも、毎フレームUpdateが動く（やられ状態の消化など）
+    //   ・矢印キーのアニメーション再生は行わない
+    //   ・ReserveDummyAction()で「ジャンプ／パンチ」を予約すると、自由に動ける状態（Idle/Move/Crouch）になった
+    //     最初のUpdateで入力が入る（＝人間が押せる最速のタイミング）
+    //=====================================================
+    public enum DummyAction { None, Jump, Punch }
+
+    [Header("ダミー（的）設定（DummyTargetSpawnerが生成した時だけON）")]
+    [SerializeField] bool isDummy = false;
+    [Tooltip("ONの間、ダミーのHPが0になった瞬間に最大値まで回復する（倒れて復活チャレンジに入らない的にする）。")]
+    [SerializeField] bool dummyAutoRefillHp = true;
+    [Tooltip("予約した行動を保持するフレーム数（60F=1秒）。この間に動けるようにならなければ予約を破棄する。0なら実行されるまで保持。")]
+    [SerializeField, Range(0, 600)] int dummyReserveFrames = 120;
+
+    bool dummyReserveJump;
+    bool dummyReservePunch;
+    int dummyJumpReserveUntil;   // この論理フレームを過ぎたら予約を破棄する
+    int dummyPunchReserveUntil;
+
+    public bool IsDummy => isDummy;
+
+    //=====================================================
     // ★追加：矢印キー（↑←→↓）で任意のアニメーションを再生する設定
     //   ・各キーを押した瞬間に、Inspectorで指定したアニメーションを1回再生する。
     //   ・「Use Trigger」ON：AnimatorのTriggerパラメータ名を指定（例：Punch / Kick / UpKick / DownKick / waza）
@@ -1036,6 +1060,8 @@ public class Player : MonoBehaviour
     GameObject activeBanana; // 現在載せているバナナ（載せていなければnull）
     Transform bananaAnchor;  // バナナの取り付け先（頭）
     Vector3 bananaBaseScale = Vector3.one; // Prefab本来の大きさ
+    // ★追加：Cキーで切り替えるデバッグ。ONの間、攻撃の当たり判定がONのフレームだけバナナを表示する（Bキーで載せている時のみ）
+    bool bananaShowOnlyDuringHitbox = false;
 
     //=====================================================
     // ★外部参照
@@ -2055,6 +2081,7 @@ public class Player : MonoBehaviour
     void Update()
     {
         AdvanceFrameClock(); // ★追加：60fps固定の論理フレームを進める（各タイマーはframeStep分だけ減らす）
+        if (isDummy) TickDummyAutoRefill(); // ★追加：ダミー（的）のHPが尽きていたら全回復する
         SyncIdleAnimation(); // ★追加：Idle状態の時だけAnimatorの"Idle"をtrueにする（取りこぼし防止の保険）
         SyncIdleFacingAnimation(); // ★追加：待機アニメーションを左向き／右向きで分けるため、現在の向きをAnimatorへ渡す
 
@@ -2310,7 +2337,7 @@ public class Player : MonoBehaviour
             return;
         }
         // ここから下は「操作入力の受付」なので、コントローラー未割り当てなら止める
-        if (playerInput != null && !playerInput.enabled)
+        if (!isDummy && playerInput != null && !playerInput.enabled) // ★変更：ダミーはPlayerInputを無効化して生成するため対象外
         {
             ClearInputIntents();
             return;
@@ -2343,10 +2370,11 @@ public class Player : MonoBehaviour
             return;
         }
 
-        if (!isResultMode) HandleArrowKeyAnimation(); // ★追加：矢印キーによるアニメーション再生（自由に動ける状態の時のみ）
+        if (!isResultMode && !isDummy) HandleArrowKeyAnimation(); // ★追加：矢印キーによるアニメーション再生（自由に動ける状態の時のみ。ダミーは対象外）
         bool isFree = currentState == PlayerState.Idle
                    || currentState == PlayerState.Move
                    || currentState == PlayerState.Crouch;
+        if (isDummy && isFree) InjectDummyReservedInput(); // ★追加：ダミーが動けるようになった最初のフレームで、予約した行動を入力する
         if (isFree)
         {
             HandleFreeInput();
@@ -2385,8 +2413,18 @@ public class Player : MonoBehaviour
     // ★追加：Bキーでバナナの被り物を着脱する（もう一度押すと外れる）
     void HandleBananaKey()
     {
-        if (Keyboard.current == null || !Keyboard.current.bKey.wasPressedThisFrame) return;
+        if (Keyboard.current == null) return;
         if (!enableBananaKey) return;
+
+        // ★追加：Cキーで「当たり判定がONのフレームだけバナナを見せる」デバッグのON/OFFを切り替える
+        if (Keyboard.current.cKey.wasPressedThisFrame)
+        {
+            bananaShowOnlyDuringHitbox = !bananaShowOnlyDuringHitbox;
+            if (!bananaShowOnlyDuringHitbox && activeBanana != null) activeBanana.SetActive(true); // OFFに戻したら常時表示へ
+            DLog($"[{PlayerName}] バナナ当たり判定連動表示：{(bananaShowOnlyDuringHitbox ? "ON" : "OFF")}");
+        }
+
+        if (!Keyboard.current.bKey.wasPressedThisFrame) return;
 
         if (activeBanana != null)
         {
@@ -2396,6 +2434,23 @@ public class Player : MonoBehaviour
             return;
         }
         EquipBanana();
+    }
+
+    // ★追加：攻撃用の当たり判定（コライダー）が1つでもONなら、バナナを表示する。全部OFFなら隠す。
+    //   LateUpdateで毎フレーム見るので、発生中（OFF）→持続中（ON）→硬直中（OFF）の切り替わりが、そのまま表示に出る。
+    void UpdateBananaHitboxVisibility()
+    {
+        if (!bananaShowOnlyDuringHitbox || activeBanana == null) return;
+
+        bool anyOn = false;
+        if (allHitboxes != null)
+        {
+            foreach (var hb in allHitboxes)
+            {
+                if (hb != null && hb.enabled) { anyOn = true; break; }
+            }
+        }
+        if (activeBanana.activeSelf != anyOn) activeBanana.SetActive(anyOn);
     }
 
     // ★追加：バナナのPrefabを生成し、頭ボーンの子にして頭の上へ載せる
@@ -2464,6 +2519,7 @@ public class Player : MonoBehaviour
     void LateUpdate()
     {
         ApplyBananaTransform(); // ★追加：バナナの被り物の位置・向き・大きさを反映する
+        UpdateBananaHitboxVisibility(); // ★追加：Cキーデバッグ中は、当たり判定がONのフレームだけバナナを見せる
         CheckMissSeOnAttackEnd(); // ★追加：攻撃が当たらないまま終わった／中断された時の空振りSE
         SyncGuardAnimation(); // ★追加：仁王立ち（Guard状態）の間だけ、仁王立ちアニメーションを再生する
         TickGuardSuccessAnimation(); // ★追加：ガード成功アニメーションが終わったらGuard-success(Bool)をOFFにする
@@ -2635,6 +2691,64 @@ public class Player : MonoBehaviour
     }
 
     // ★追加：矢印キーが押された瞬間に、対応するアニメーションを再生する（Updateから毎フレーム呼ばれる）
+    //=====================================================
+    // ★追加：ダミー（的）用の処理
+    //=====================================================
+    public void SetDummyMode(bool on)
+    {
+        isDummy = on;
+    }
+
+    // 行動を予約する。動けない間（ヒットストップ・やられ・攻撃の硬直中など）に押しても、
+    // 動けるようになった最初のフレームで実行される。
+    public void ReserveDummyAction(DummyAction action)
+    {
+        if (!isDummy) return;
+        int until = dummyReserveFrames > 0 ? CurrentFrame + dummyReserveFrames : int.MaxValue;
+
+        if (action == DummyAction.Jump)
+        {
+            dummyReserveJump = true;
+            dummyJumpReserveUntil = until;
+        }
+        else if (action == DummyAction.Punch)
+        {
+            dummyReservePunch = true;
+            dummyPunchReserveUntil = until;
+        }
+    }
+
+    // isFree（Idle/Move/Crouch）の時だけ呼ばれる。予約があれば、人間のボタン入力と同じ「意図フラグ」を立てる。
+    void InjectDummyReservedInput()
+    {
+        // 期限切れの予約は破棄
+        if (dummyReserveJump && CurrentFrame > dummyJumpReserveUntil) dummyReserveJump = false;
+        if (dummyReservePunch && CurrentFrame > dummyPunchReserveUntil) dummyReservePunch = false;
+
+        // ジャンプ（HandleFreeInputはジャンプを最優先で処理するので、同じフレームのパンチは出さず予約を残す）
+        if (dummyReserveJump && Jumpflag)
+        {
+            wantJump = true;
+            dummyReserveJump = false;
+            DLog($"[{PlayerName}] ダミー：予約ジャンプを入力（frame={CurrentFrame}）");
+            return;
+        }
+
+        if (dummyReservePunch)
+        {
+            wantPunch = true;
+            dummyReservePunch = false;
+            DLog($"[{PlayerName}] ダミー：予約パンチを入力（frame={CurrentFrame}）");
+        }
+    }
+
+    // ダミーのHPが0以下になっていたら最大値まで回復する（ダウン・復活チャレンジに入らないようにする）
+    void TickDummyAutoRefill()
+    {
+        if (!dummyAutoRefillHp) return;
+        if (HP <= 0) HP = maxHP;
+    }
+
     void HandleArrowKeyAnimation()
     {
         if (animator == null) return;
