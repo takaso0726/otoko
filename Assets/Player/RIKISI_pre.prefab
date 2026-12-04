@@ -1681,6 +1681,475 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 10851af5d3775e249a0132d6b6ce3467, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::test
+  PlayerName: P1
+  PLayerTagName: 
+  enemy: {fileID: 0}
+  enemyPlayer: {fileID: 3267743640789704827, guid: c5323318139c20442940e84b82dfc630, type: 3}
+  animator: {fileID: 5361200534041497870, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
+  fightingCamera: {fileID: 9096632630280813122, guid: 89c452da849cda84489bc37e8a782689, type: 3}
+  HP: 1000
+  maxHP: 1000
+  atk: 10
+  Player_status: 0
+  moveSpeed: 3
+  turnSpeed: 180
+  minMoveSpeedRatio: 0.4
+  moveInputThreshold: 0.03
+  crouchInputThreshold: -0.7
+  upKickInputThreshold: 0.25
+  upPunchInputThreshold: 0.25
+  downPunchInputThreshold: -0.2
+  minMoveAnimSpeed: 0.6
+  maxMoveAnimSpeed: 1.4
+  enableAutoFacing: 1
+  autoFaceDeadZone: 0.05
+  autoFaceFlipThreshold: 1
+  lockFacingDuringAction: 0
+  enableBackStepAnimation: 1
+  backStepSpeedRatio: 1
+  minPosition: {x: -10, y: 0, z: -10}
+  maxPosition: {x: 10, y: 30, z: 10}
+  limitByFootPosition: 1
+  enablePlayerPush: 1
+  pushSkinWidth: 0.02
+  maxPushSpeed: 1.29
+  force: {x: 0, y: 500, z: 0}
+  Jumpflag: 0
+  jumpSe: {fileID: 8300000, guid: e7ef3a2c0a885ae478301f82a1a64e38, type: 3}
+  landSe: {fileID: 8300000, guid: 579c6f92e9d242d41bf209a1d043d331, type: 3}
+  standHeight: 1.93
+  standCenter: {x: 0, y: 0.82, z: 0}
+  crouchHeight: 1.15
+  crouchCenter: {x: 0, y: 0.47, z: 0}
+  enableAirColliderAdjust: 1
+  jumpHeight: 2
+  jumpCenter: {x: 0, y: 1, z: 0}
+  flyingKickColliderHeight: 2
+  flyingKickColliderCenter: {x: 0, y: 1, z: 0}
+  missSe: {fileID: 8300000, guid: e7ab6d3d37fc8ff44ac29131740ff34d, type: 3}
+  missSeJudgeFrames: 0
+  actionSeVolume: 1
+  missHitEffectData: {fileID: 11400000, guid: 182479a3e4175444d9090102939c91b9, type: 2}
+  punchHitEffectData: {fileID: 11400000, guid: 8772ce0eb28849c4abaede33a1153937, type: 2}
+  punchAtk: 10
+  punchMissFrames: 31
+  punchHitFrames: 30
+  punchStunFrames: 5
+  punchHitStopFrames: 2
+  punchKnockback:
+    horizontalSpeed: 6
+    upSpeed: 7
+  punchStrength: 2
+  punchHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 0
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
+    leftArm: 0
+    leftForeArm: 1
+    leftHand: 1
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  punchTiming:
+    startupFrames: 20
+    activeFrames: 15
+  punchMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  punchSe: {fileID: 8300000, guid: 81e4b74fd63a95341bf549ef4843a0f3, type: 3}
+  flyingKickStrength: 1
+  flyingKickHitbox:
+    head: 1
+    body: 0
+    rightArm: 1
+    rightForeArm: 1
+    rightHand: 1
+    rightUpLeg: 1
+    rightLeg: 1
+    rightFoot: 1
+    leftArm: 1
+    leftForeArm: 1
+    leftHand: 1
+    leftUpLeg: 1
+    leftLeg: 1
+    leftFoot: 1
+  flyingKickTiming:
+    startupFrames: 10
+    activeFrames: 20
+  flyingKickSe: {fileID: 8300000, guid: 7b2b1225850ba654fbfc1d6d1860981d, type: 3}
+  upPunchAtk: 10
+  upPunchMissFrames: 31
+  upPunchHitFrames: 30
+  upPunchStunFrames: 24
+  upPunchHitStopFrames: 5
+  upPunchKnockback:
+    horizontalSpeed: 2
+    upSpeed: 4
+  upPunchStrength: 1
+  upPunchHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 1
+    rightHand: 1
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  upPunchTiming:
+    startupFrames: 5
+    activeFrames: 5
+  upPunchMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  upPunchSe: {fileID: 0}
+  downPunchAtk: 10
+  downPunchMissFrames: 30
+  downPunchHitFrames: 30
+  downPunchStunFrames: 20
+  downPunchHitStopFrames: 5
+  downPunchKnockback:
+    horizontalSpeed: 2.5
+    upSpeed: 0
+  downPunchStrength: 0
+  downPunchHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 1
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  downPunchTiming:
+    startupFrames: 0
+    activeFrames: 0
+  downPunchMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  downPunchSe: {fileID: 0}
+  crouchPunchAtk: 10
+  crouchPunchMissFrames: 27
+  crouchPunchHitFrames: 27
+  crouchPunchStunFrames: 18
+  crouchPunchHitStopFrames: 5
+  crouchPunchKnockback:
+    horizontalSpeed: 2
+    upSpeed: 0
+  crouchPunchStrength: 0
+  crouchPunchHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 1
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  crouchPunchTiming:
+    startupFrames: 0
+    activeFrames: 0
+  crouchPunchMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  crouchPunchSe: {fileID: 0}
+  kickHitEffectData: {fileID: 11400000, guid: d4c9d40f25fe1244796e06fbb64cc7fc, type: 2}
+  kickAtk: 60
+  kickMissFrames: 18
+  kickHitFrames: 18
+  kickStunFrames: 12
+  kickHitStopFrames: 2
+  kickKnockback:
+    horizontalSpeed: 5
+    upSpeed: 5
+  kickStrength: 1
+  kickHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 0
+    rightUpLeg: 1
+    rightLeg: 1
+    rightFoot: 1
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  kickTiming:
+    startupFrames: 0
+    activeFrames: 4
+  kickMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  kickSe: {fileID: 8300000, guid: 7b2b1225850ba654fbfc1d6d1860981d, type: 3}
+  upKickAtk: 80
+  upKickMissFrames: 61
+  upKickHitFrames: 60
+  upKickStunFrames: 15
+  upKickHitStopFrames: 2
+  upKickKnockback:
+    horizontalSpeed: 10
+    upSpeed: 7
+  upKickStrength: 2
+  upKickHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 0
+    rightUpLeg: 1
+    rightLeg: 1
+    rightFoot: 1
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 1
+    leftLeg: 1
+    leftFoot: 1
+  upKickTiming:
+    startupFrames: 17
+    activeFrames: 8
+  upKickMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  upKickSe: {fileID: 8300000, guid: b5078d7ec23a0a540bdb9f64a851f441, type: 3}
+  downKickAtk: 20
+  downKickMissFrames: 15
+  downKickHitFrames: 15
+  downKickStunFrames: 12
+  downKickHitStopFrames: 2
+  downKickKnockback:
+    horizontalSpeed: 5
+    upSpeed: 0
+  downKickStrength: 1
+  downKickHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 0
+    rightUpLeg: 0
+    rightLeg: 1
+    rightFoot: 1
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  downKickTiming:
+    startupFrames: 0
+    activeFrames: 4
+  downKickMultiHit:
+    allowMultiHit: 0
+    maxHitCount: 1
+  downKickSe: {fileID: 8300000, guid: 89ca68a0d355e7e4ab853f080abcba7e, type: 3}
+  specialRequiredGauge: 100
+  specialGaugeCost: 100
+  specialFrames: 180
+  specialAtk: 100
+  specialHitStopFrames: 5
+  specialKnockback:
+    horizontalSpeed: 2
+    upSpeed: 25
+  specialStrength: 2
+  specialStunFrames: 10
+  specialHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 0
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
+    leftArm: 0
+    leftForeArm: 0
+    leftHand: 0
+    leftUpLeg: 1
+    leftLeg: 1
+    leftFoot: 1
+  specialTiming:
+    startupFrames: 35
+    activeFrames: 0
+  specialMultiHit:
+    allowMultiHit: 1
+    maxHitCount: 5
+  specialHitCooldownFrames: 6
+  specialSe: {fileID: 0}
+  specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
+  specialEffectOffset: {x: 0, y: 0, z: 0}
+  specialEffectLifetime: 2.45
+  enableHeadHitboxOnAttack: 0
+  enableBodyHitboxOnAttack: 1
+  bodyHitboxObjectName: body
+  bodySpecialDashSpeed: 50.31
+  throwFrames: 90
+  throwAtk: 20
+  throwStunFrames: 30
+  throwHitbox:
+    head: 0
+    body: 0
+    rightArm: 0
+    rightForeArm: 0
+    rightHand: 0
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
+    leftArm: 0
+    leftForeArm: 1
+    leftHand: 1
+    leftUpLeg: 0
+    leftLeg: 0
+    leftFoot: 0
+  throwSe: {fileID: 8300000, guid: de46853a9acbfae4aa241ed3545b3035, type: 3}
+  throwLaunchSe: {fileID: 8300000, guid: 70a95877bb48f7a499dbd6d9e096d58e, type: 3}
+  escapeFramesAtZeroHp: 90
+  escapeFramesAtFullHp: 24
+  escapeReductionFramesPerInput: 9
+  throwHorizontalSpeed: 9
+  throwUpSpeed: 15
+  grabFailHorizontalSpeed: 3
+  grabFailUpSpeed: 3
+  throwInputStartDelayFrames: 10
+  grabLiftFrames: 20
+  grabHoldFrames: 40
+  grabHoldOffset: {x: 0, y: 0.5, z: 4.59}
+  throwReleaseRecoveryFrames: 40
+  throwWhiffRecoveryFrames: 20
+  throwEscapedRecoveryFrames: 20
+  guardFrames: 40
+  MenBlock_se: {fileID: 8300000, guid: 007e2ac24e3c0ff4d9128441104ce2dc, type: 3}
+  Men_particle: {fileID: 8049100662646873597, guid: eb3bdfa2eb6b25c4693f8900c7cf4ed7, type: 3}
+  guardSuccessStateName: Guard-success
+  guardSuccessAnimTimeoutFrames: 180
+  guardSuccessNextAttackMultiplier: 1.5
+  guardSuccessMaxMultiplier: 0
+  guardSuccessStunFrames: 30
+  guardFailGaugeGainRate: 0.5
+  guardFailGaugePenaltyFrames: 180
+  guardFailDamageMultiplier: 1.5
+  guardFailDamagePenaltyFrames: 60
+  guardHitEffectData: {fileID: 11400000, guid: 0efc11a881f5de141897cb73e3f94d51, type: 2}
+  enableGuardSuccessEffect: 1
+  guardSuccessEffectPrefab: {fileID: 8365365947410503083, guid: 3e810419a41d2184da2046cdec7abe38, type: 3}
+  guardSuccessEffectOffset: {x: 0, y: 1.98, z: 0}
+  guardSuccessEffectLifetime: 1
+  enableGuardBuffEffect: 1
+  guardBuffEffectPrefab: {fileID: 3568051733618127096, guid: 2e2455a33c696d74dbe4a1baff6ff255, type: 3}
+  guardBuffEffectOffset: {x: 0, y: 0.68, z: 0}
+  enableHitStop: 1
+  hitStopFrames: 5
+  guardHitStopFrames: 3
+  freezeAnimatorDuringHitStop: 1
+  playHeadHitStateDirectly: 1
+  hitStateLight: HitLight
+  hitStateMedium: HitMedium
+  hitStateHeavy: HitHeavy
+  airHitStateLight: AirHitLight
+  airHitStateMedium: AirHitMedium
+  airHitStateHeavy: AirHitHeavy
+  enemyAttackStrength: 1
+  hitEffectFacingBasis: 0
+  Hit_particle: {fileID: 3132062550767402246, guid: a48a9f201806121499896f3e561bf1c4, type: 3}
+  rebornTimeLimitFrames: 300
+  rebornHpRatio: 0.5
+  mashThresholdBase: 10
+  mashWithAnyButton: 0
+  mashThresholdStep: 7
+  mashHitEffectData: {fileID: 11400000, guid: de286e7f5553bf1418b0df8c98938742, type: 2}
+  downStartTrigger: Down-start
+  downBoolParam: Down
+  downReviveTrigger: Down-revive
+  downFailTrigger: Down-fail
+  rebornStandUpFreezeFrames: 180
+  hideOpponentDuringRebornFreeze: 1
+  hideOpponentOnDualDownReborn: 1
+  enableRebornReturnToSpawn: 1
+  hideOpponentWhileDown: 1
+  enableDualDownLayout: 1
+  dualDownLeftXRatio: 0.25
+  dualDownRightXRatio: 0.75
+  kankiGaugePerBar: 100
+  kankiGaugeBarCount: 2
+  gaugeGainOnHit: 5
+  gaugeGainOnGuard: 25
+  gaugeLossOnRetreat: 5
+  atkPowerPerBar: 0.25
+  enableKankiChargeEffect: 1
+  kankiChargeEffectPrefab: {fileID: 313511545824888181, guid: 0712c9e9ff30de04f96f45d352bb3bce, type: 3}
+  kankiChargeEffectPrefab_Ground: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
+  kankiChargeEffectOffset: {x: 0, y: 0, z: 0.1}
+  kankiChargeEffectFollowLocal: 1
+  enableKankiRevive: 1
+  kankiReviveBarCost: 1
+  reviveAtkMultiplier: 5
+  reviveAtkBuffFrames: 600
+  kankiReviveEffectPrefab: {fileID: 7646870595137289849, guid: 68e933460506e1b4d9b5e8e5033e0aed, type: 3}
+  kankiReviveEffectPrefab_Ground: {fileID: 4071785266033440036, guid: 3e8e5f6985c3f4c419ef9c6176185b7f, type: 3}
+  kankiReviveEffectOffset: {x: 0, y: 0, z: 0}
+  kankiReviveEffectLifetime: 3
+  reviveBuffEffectPrefab: {fileID: 7646870595137289849, guid: 68e933460506e1b4d9b5e8e5033e0aed, type: 3}
+  reviveBuffEffectPrefab_Ground: {fileID: 4071785266033440036, guid: 3e8e5f6985c3f4c419ef9c6176185b7f, type: 3}
+  reviveBuffEffectOffset: {x: 0, y: 0, z: 0}
+  showMashPrompt: 1
+  mashPromptText: "\u9F13\u52D5\u3092\u9AD8\u3081\u308D\uFF01\uFF01"
+  mashPromptFontSize: 32
+  mashPromptColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  showMashRemainingCount: 1
+  mashRemainingFontSize: 50
+  mashRemainingColor: {r: 1, g: 1, b: 1, a: 1}
+  mashRemainingYRatio: 0.42
+  showMashButtonImage: 1
+  mashButtonNormalImage: {fileID: 2800000, guid: dede202d74af2c1408440f73c14f79b2, type: 3}
+  mashButtonPressedImage: {fileID: 2800000, guid: 2d6f0bf8549ca4f44acdcfeaab20dc1f, type: 3}
+  mashButtonPressedFrames: 4
+  mashButtonReleaseMinFrames: 3
+  mashButtonSizeRatio: 0.22
+  mashButtonXRatio: 0.5
+  mashButtonYRatio: 0.72
+  showRebornTimeLimit: 1
+  rebornTimeLabel: "\u5FA9\u6D3B\u307E\u3067"
+  rebornTimeFontSize: 56
+  rebornTimeColor: {r: 1, g: 1, b: 1, a: 1}
+  rebornTimeLowThresholdFrames: 90
+  rebornTimeLowColor: {r: 1, g: 0.2, b: 0.2, a: 1}
+  showRebornTimeBar: 1
+  rebornTimeBarWidthRatio: 0.4
+  rebornTimeYRatio: 0.03
+  isResultMode: 0
+  autoDetectResultScene: 1
+  enableBananaKey: 1
+  bananaPrefab: {fileID: 0}
+  bananaPositionOffset: {x: 0, y: 0.2, z: 0}
+  bananaRotationOffset: {x: 0, y: 0, z: 0}
+  bananaScale: {x: 1, y: 1, z: 1}
+  bananaRemoveColliders: 1
   enableDebugLog: 1
   enableF2DebugKey: 1
   enableF3DebugKey: 1
@@ -1709,473 +2178,6 @@ MonoBehaviour:
   downArrowAnimation:
     animationName: Anim-Down
     useTrigger: 1
-  PlayerName: P1
-  PLayerTagName: 
-  moveSpeed: 3
-  turnSpeed: 180
-  enableAutoFacing: 1
-  autoFaceDeadZone: 0.05
-  autoFaceFlipThreshold: 1
-  lockFacingDuringAction: 0
-  enableBackStepAnimation: 1
-  backStepSpeedRatio: 1
-  isResultMode: 0
-  autoDetectResultScene: 1
-  moveInputThreshold: 0.03
-  crouchInputThreshold: -0.7
-  upKickInputThreshold: 0.25
-  upPunchInputThreshold: 0.25
-  downPunchInputThreshold: -0.2
-  minMoveAnimSpeed: 0.6
-  maxMoveAnimSpeed: 1.4
-  minMoveSpeedRatio: 0.4
-  minPosition: {x: -10, y: 0, z: -10}
-  maxPosition: {x: 10, y: 30, z: 10}
-  limitByFootPosition: 1
-  force: {x: 0, y: 500, z: 0}
-  Jumpflag: 0
-  HP: 1000
-  maxHP: 1000
-  atk: 10
-  Player_status: 0
-  guardFrames: 40
-  throwFrames: 90
-  throwAtk: 20
-  throwStunFrames: 30
-  escapeFramesAtZeroHp: 90
-  escapeFramesAtFullHp: 24
-  escapeReductionFramesPerInput: 9
-  throwHorizontalSpeed: 9
-  throwUpSpeed: 15
-  grabFailHorizontalSpeed: 3
-  grabFailUpSpeed: 3
-  throwReleaseRecoveryFrames: 20
-  throwInputStartDelayFrames: 10
-  throwHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 0
-    rightUpLeg: 0
-    rightLeg: 0
-    rightFoot: 0
-    leftArm: 0
-    leftForeArm: 1
-    leftHand: 1
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  grabLiftFrames: 20
-  grabHoldFrames: 40
-  grabHoldOffset: {x: 0, y: 2.5, z: 0.5}
-  guardSuccessNextAttackMultiplier: 1.5
-  guardSuccessMaxMultiplier: 0
-  guardFailGaugeGainRate: 0.5
-  guardFailGaugePenaltyFrames: 180
-  guardFailDamageMultiplier: 1.5
-  guardFailDamagePenaltyFrames: 60
-  guardSuccessStunFrames: 30
-  rebornTimeLimitFrames: 300
-  rebornHpRatio: 0.5
-  mashThresholdBase: 10
-  mashWithAnyButton: 0
-  mashThresholdStep: 7
-  standHeight: 1.93
-  standCenter: {x: 0, y: 0.82, z: 0}
-  crouchHeight: 1.15
-  crouchCenter: {x: 0, y: 0.47, z: 0}
-  enableAirColliderAdjust: 1
-  jumpHeight: 2
-  jumpCenter: {x: 0, y: 1, z: 0}
-  flyingKickColliderHeight: 2
-  flyingKickColliderCenter: {x: 0, y: 1, z: 0}
-  MenBlock_se: {fileID: 8300000, guid: 007e2ac24e3c0ff4d9128441104ce2dc, type: 3}
-  Men_particle: {fileID: 8049100662646873597, guid: eb3bdfa2eb6b25c4693f8900c7cf4ed7, type: 3}
-  Hit_particle: {fileID: 3132062550767402246, guid: a48a9f201806121499896f3e561bf1c4, type: 3}
-  throwSe: {fileID: 8300000, guid: de46853a9acbfae4aa241ed3545b3035, type: 3}
-  jumpSe: {fileID: 8300000, guid: e7ef3a2c0a885ae478301f82a1a64e38, type: 3}
-  throwLaunchSe: {fileID: 8300000, guid: 70a95877bb48f7a499dbd6d9e096d58e, type: 3}
-  landSe: {fileID: 8300000, guid: 579c6f92e9d242d41bf209a1d043d331, type: 3}
-  punchSe: {fileID: 8300000, guid: 81e4b74fd63a95341bf549ef4843a0f3, type: 3}
-  flyingKickSe: {fileID: 8300000, guid: 7b2b1225850ba654fbfc1d6d1860981d, type: 3}
-  kickSe: {fileID: 8300000, guid: 7b2b1225850ba654fbfc1d6d1860981d, type: 3}
-  upKickSe: {fileID: 8300000, guid: b5078d7ec23a0a540bdb9f64a851f441, type: 3}
-  downKickSe: {fileID: 8300000, guid: 89ca68a0d355e7e4ab853f080abcba7e, type: 3}
-  upPunchSe: {fileID: 0}
-  downPunchSe: {fileID: 0}
-  crouchPunchSe: {fileID: 0}
-  missSe: {fileID: 8300000, guid: e7ab6d3d37fc8ff44ac29131740ff34d, type: 3}
-  missSeJudgeFrames: 0
-  actionSeVolume: 1
-  punchHitEffectData: {fileID: 11400000, guid: 8772ce0eb28849c4abaede33a1153937, type: 2}
-  kickHitEffectData: {fileID: 11400000, guid: d4c9d40f25fe1244796e06fbb64cc7fc, type: 2}
-  guardHitEffectData: {fileID: 11400000, guid: 0efc11a881f5de141897cb73e3f94d51, type: 2}
-  mashHitEffectData: {fileID: 11400000, guid: de286e7f5553bf1418b0df8c98938742, type: 2}
-  missHitEffectData: {fileID: 11400000, guid: 182479a3e4175444d9090102939c91b9, type: 2}
-  hitEffectFacingBasis: 0
-  enableHitStop: 1
-  hitStopFrames: 5
-  guardHitStopFrames: 3
-  freezeAnimatorDuringHitStop: 1
-  playHeadHitStateDirectly: 1
-  hitStateLight: HitLight
-  hitStateMedium: HitMedium
-  hitStateHeavy: HitHeavy
-  airHitStateLight: AirHitLight
-  airHitStateMedium: AirHitMedium
-  airHitStateHeavy: AirHitHeavy
-  enemyAttackStrength: 1
-  enableHeadHitboxOnAttack: 0
-  enableBodyHitboxOnAttack: 1
-  bodyHitboxObjectName: body
-  bodySpecialDashSpeed: 50.31
-  punchTiming:
-    startupFrames: 20
-    activeFrames: 15
-  flyingKickTiming:
-    startupFrames: 10
-    activeFrames: 20
-  kickTiming:
-    startupFrames: 0
-    activeFrames: 4
-  upKickTiming:
-    startupFrames: 17
-    activeFrames: 8
-  downKickTiming:
-    startupFrames: 0
-    activeFrames: 4
-  upPunchTiming:
-    startupFrames: 5
-    activeFrames: 5
-  downPunchTiming:
-    startupFrames: 0
-    activeFrames: 0
-  crouchPunchTiming:
-    startupFrames: 0
-    activeFrames: 0
-  specialTiming:
-    startupFrames: 35
-    activeFrames: 0
-  punchAtk: 10
-  punchMissFrames: 31
-  punchHitFrames: 30
-  punchStunFrames: 5
-  punchHitStopFrames: 2
-  punchKnockback:
-    horizontalSpeed: 6
-    upSpeed: 7
-  punchStrength: 2
-  flyingKickStrength: 1
-  punchHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 0
-    rightUpLeg: 0
-    rightLeg: 0
-    rightFoot: 0
-    leftArm: 0
-    leftForeArm: 1
-    leftHand: 1
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  flyingKickHitbox:
-    head: 1
-    body: 0
-    rightArm: 1
-    rightForeArm: 1
-    rightHand: 1
-    rightUpLeg: 1
-    rightLeg: 1
-    rightFoot: 1
-    leftArm: 1
-    leftForeArm: 1
-    leftHand: 1
-    leftUpLeg: 1
-    leftLeg: 1
-    leftFoot: 1
-  upPunchAtk: 10
-  upPunchMissFrames: 31
-  upPunchHitFrames: 30
-  upPunchStunFrames: 24
-  upPunchHitStopFrames: 5
-  upPunchKnockback:
-    horizontalSpeed: 2
-    upSpeed: 4
-  upPunchStrength: 1
-  upPunchHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 1
-    rightHand: 1
-    rightUpLeg: 0
-    rightLeg: 0
-    rightFoot: 0
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  downPunchAtk: 10
-  downPunchMissFrames: 30
-  downPunchHitFrames: 30
-  downPunchStunFrames: 20
-  downPunchHitStopFrames: 5
-  downPunchKnockback:
-    horizontalSpeed: 2.5
-    upSpeed: 0
-  downPunchStrength: 0
-  downPunchHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 1
-    rightUpLeg: 0
-    rightLeg: 0
-    rightFoot: 0
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  crouchPunchAtk: 10
-  crouchPunchMissFrames: 27
-  crouchPunchHitFrames: 27
-  crouchPunchStunFrames: 18
-  crouchPunchHitStopFrames: 5
-  crouchPunchKnockback:
-    horizontalSpeed: 2
-    upSpeed: 0
-  crouchPunchStrength: 0
-  crouchPunchHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 1
-    rightUpLeg: 0
-    rightLeg: 0
-    rightFoot: 0
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  kickAtk: 60
-  kickMissFrames: 18
-  kickHitFrames: 18
-  kickStunFrames: 12
-  kickHitStopFrames: 2
-  kickKnockback:
-    horizontalSpeed: 5
-    upSpeed: 5
-  kickStrength: 1
-  kickHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 0
-    rightUpLeg: 1
-    rightLeg: 1
-    rightFoot: 1
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  upKickAtk: 80
-  upKickMissFrames: 61
-  upKickHitFrames: 60
-  upKickStunFrames: 15
-  upKickHitStopFrames: 2
-  upKickKnockback:
-    horizontalSpeed: 10
-    upSpeed: 7
-  upKickStrength: 2
-  upKickHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 0
-    rightUpLeg: 1
-    rightLeg: 1
-    rightFoot: 1
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 1
-    leftLeg: 1
-    leftFoot: 1
-  downKickAtk: 20
-  downKickMissFrames: 15
-  downKickHitFrames: 15
-  downKickStunFrames: 12
-  downKickHitStopFrames: 2
-  downKickKnockback:
-    horizontalSpeed: 5
-    upSpeed: 0
-  downKickStrength: 1
-  downKickHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 0
-    rightUpLeg: 0
-    rightLeg: 1
-    rightFoot: 1
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 0
-    leftLeg: 0
-    leftFoot: 0
-  specialAtk: 100
-  specialHitStopFrames: 5
-  specialKnockback:
-    horizontalSpeed: 2
-    upSpeed: 50.6
-  specialStrength: 2
-  specialStunFrames: 10
-  specialHitbox:
-    head: 0
-    body: 0
-    rightArm: 0
-    rightForeArm: 0
-    rightHand: 0
-    rightUpLeg: 0
-    rightLeg: 0
-    rightFoot: 0
-    leftArm: 0
-    leftForeArm: 0
-    leftHand: 0
-    leftUpLeg: 1
-    leftLeg: 1
-    leftFoot: 1
-  enableGuardSuccessEffect: 1
-  guardSuccessEffectPrefab: {fileID: 8365365947410503083, guid: 3e810419a41d2184da2046cdec7abe38, type: 3}
-  guardSuccessEffectOffset: {x: 0, y: 1.98, z: 0}
-  guardSuccessEffectLifetime: 1
-  enableGuardBuffEffect: 1
-  guardBuffEffectPrefab: {fileID: 3568051733618127096, guid: 2e2455a33c696d74dbe4a1baff6ff255, type: 3}
-  guardBuffEffectOffset: {x: 0, y: 0.68, z: 0}
-  kankiGaugePerBar: 100
-  kankiGaugeBarCount: 2
-  gaugeGainOnHit: 5
-  gaugeGainOnGuard: 25
-  gaugeLossOnRetreat: 5
-  atkPowerPerBar: 0.25
-  enableKankiChargeEffect: 1
-  kankiChargeEffectPrefab: {fileID: 313511545824888181, guid: 0712c9e9ff30de04f96f45d352bb3bce, type: 3}
-  kankiChargeEffectPrefab_Ground: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
-  kankiChargeEffectOffset: {x: 0, y: 0, z: 0.1}
-  kankiChargeEffectFollowLocal: 1
-  enableKankiRevive: 1
-  kankiReviveBarCost: 1
-  reviveAtkMultiplier: 5
-  reviveAtkBuffFrames: 600
-  kankiReviveEffectPrefab: {fileID: 7646870595137289849, guid: 68e933460506e1b4d9b5e8e5033e0aed, type: 3}
-  kankiReviveEffectPrefab_Ground: {fileID: 4071785266033440036, guid: 3e8e5f6985c3f4c419ef9c6176185b7f, type: 3}
-  kankiReviveEffectOffset: {x: 0, y: 0, z: 0}
-  kankiReviveEffectLifetime: 3
-  reviveBuffEffectPrefab: {fileID: 7646870595137289849, guid: 68e933460506e1b4d9b5e8e5033e0aed, type: 3}
-  reviveBuffEffectPrefab_Ground: {fileID: 4071785266033440036, guid: 3e8e5f6985c3f4c419ef9c6176185b7f, type: 3}
-  reviveBuffEffectOffset: {x: 0, y: 0, z: 0}
-  specialRequiredGauge: 100
-  specialGaugeCost: 100
-  specialFrames: 180
-  specialSe: {fileID: 0}
-  specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
-  specialEffectOffset: {x: 0, y: 0, z: 0}
-  specialEffectLifetime: 2.45
-  enableBananaKey: 1
-  bananaPrefab: {fileID: 0}
-  bananaPositionOffset: {x: 0, y: 0.2, z: 0}
-  bananaRotationOffset: {x: 0, y: 0, z: 0}
-  bananaScale: {x: 1, y: 1, z: 1}
-  bananaRemoveColliders: 1
-  enemy: {fileID: 0}
-  enemyPlayer: {fileID: 3267743640789704827, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  animator: {fileID: 5361200534041497870, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
-  fightingCamera: {fileID: 9096632630280813122, guid: 89c452da849cda84489bc37e8a782689, type: 3}
-  guardSuccessStateName: Guard-success
-  guardSuccessAnimTimeoutFrames: 180
-  downStartTrigger: Down-start
-  downBoolParam: Down
-  downReviveTrigger: Down-revive
-  downFailTrigger: Down-fail
-  rebornStandUpFreezeFrames: 180
-  hideOpponentDuringRebornFreeze: 1
-  hideOpponentOnDualDownReborn: 1
-  enableRebornReturnToSpawn: 1
-  hideOpponentWhileDown: 1
-  enableDualDownLayout: 1
-  dualDownLeftXRatio: 0.25
-  dualDownRightXRatio: 0.75
-  punchMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  kickMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  upKickMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  downKickMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  upPunchMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  downPunchMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  crouchPunchMultiHit:
-    allowMultiHit: 0
-    maxHitCount: 1
-  specialMultiHit:
-    allowMultiHit: 1
-    maxHitCount: 5
-  specialHitCooldownFrames: 6
-  enablePlayerPush: 1
-  pushSkinWidth: 0.02
-  maxPushSpeed: 1.29
-  showMashPrompt: 1
-  mashPromptText: "\u9F13\u52D5\u3092\u9AD8\u3081\u308D\uFF01\uFF01"
-  mashPromptFontSize: 32
-  mashPromptColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  showMashRemainingCount: 1
-  mashRemainingFontSize: 50
-  mashRemainingColor: {r: 1, g: 1, b: 1, a: 1}
-  mashRemainingYRatio: 0.42
-  showMashButtonImage: 1
-  mashButtonNormalImage: {fileID: 2800000, guid: dede202d74af2c1408440f73c14f79b2, type: 3}
-  mashButtonPressedImage: {fileID: 2800000, guid: 2d6f0bf8549ca4f44acdcfeaab20dc1f, type: 3}
-  mashButtonPressedFrames: 4
-  mashButtonReleaseMinFrames: 3
-  mashButtonSizeRatio: 0.22
-  mashButtonXRatio: 0.5
-  mashButtonYRatio: 0.72
-  showRebornTimeLimit: 1
-  rebornTimeLabel: "\u5FA9\u6D3B\u307E\u3067"
-  rebornTimeFontSize: 56
-  rebornTimeColor: {r: 1, g: 1, b: 1, a: 1}
-  rebornTimeLowThresholdFrames: 90
-  rebornTimeLowColor: {r: 1, g: 0.2, b: 0.2, a: 1}
-  showRebornTimeBar: 1
-  rebornTimeBarWidthRatio: 0.4
-  rebornTimeYRatio: 0.03
 --- !u!54 &409542100853471526
 Rigidbody:
   m_ObjectHideFlags: 0
