@@ -261,7 +261,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Tukami
-  m_Speed: 1
+  m_Speed: 2
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -189735998871978369}
@@ -276,7 +276,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1827226128182048838, guid: 77f18079a939e9b4594ffc71056d4560, type: 3}
+  m_Motion: {fileID: -203655887218126122, guid: 1233fd07469e70e479b8ad75c02f9328, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -1127,7 +1127,7 @@ AnimatorStateMachine:
     m_Position: {x: 1990, y: 1380, z: 0}
   - serializedVersion: 1
     m_State: {fileID: -7680305721496695439}
-    m_Position: {x: 1650, y: 1300, z: 0}
+    m_Position: {x: 1660, y: 1310, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 7455506256071933337}
     m_Position: {x: 1650, y: 1390, z: 0}
