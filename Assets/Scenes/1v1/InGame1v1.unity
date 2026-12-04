@@ -1063,7 +1063,7 @@ MonoBehaviour:
   fixedZoomEnabled: 0
   fixedZoomDistance: 10
   minZoomDistance: 4
-  maxZoomDistance: 20
+  maxZoomDistance: 40.1
   spreadToDistanceMultiplier: 1.22
   zoomSmoothTime: 0.06
   jumpCameraMode: 1
@@ -1082,7 +1082,7 @@ MonoBehaviour:
   lockedEulerAngles: {x: 0, y: -90, z: 0}
   cameraBoundsEnabled: 1
   cameraBoundsMin: {x: -10, y: 1, z: -7.5}
-  cameraBoundsMax: {x: 10, y: 8, z: 7.5}
+  cameraBoundsMax: {x: 22.8, y: 18.5, z: 7.5}
   focusZoomDistance: 2
   focusLookAtHeightOffset: 1.2
   guardImpactCameraMoveEnabled: 0
@@ -2448,7 +2448,7 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  debugPlayer1Character: 0
+  debugPlayer1Character: 1
   debugPlayer2Character: 0
   debugSpawnKey: 102
   characterPrefabs:
@@ -2638,6 +2638,7 @@ MonoBehaviour:
   ownerPlayerName: P1
   spawnDirection: {x: 0, y: 0, z: 1}
   spawnDistance: 3
+  registerAsP2WhenEmpty: 1
   jumpKey: 63
   punchKey: 61
   showHpText: 1

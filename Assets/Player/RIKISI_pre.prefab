@@ -1615,6 +1615,9 @@ MonoBehaviour:
   enableF8DebugKey: 1
   enableF10DebugKey: 1
   f10DebugFontSize: 18
+  isDummy: 0
+  dummyAutoRefillHp: 1
+  dummyReserveFrames: 120
   enableArrowKeyAnimation: 0
   enableDpadAnimation: 0
   upArrowAnimation:
@@ -1650,7 +1653,7 @@ MonoBehaviour:
   maxMoveAnimSpeed: 1.4
   minMoveSpeedRatio: 0.4
   minPosition: {x: -10, y: 0, z: -10}
-  maxPosition: {x: 10, y: 10, z: 10}
+  maxPosition: {x: 10, y: 30, z: 10}
   limitByFootPosition: 1
   force: {x: 0, y: 500, z: 0}
   Jumpflag: 0
@@ -1747,8 +1750,9 @@ MonoBehaviour:
   airHitStateHeavy: AirHitHeavy
   enemyAttackStrength: 1
   enableHeadHitboxOnAttack: 0
-  enableBodyHitboxOnAttack: 0
+  enableBodyHitboxOnAttack: 1
   bodyHitboxObjectName: body
+  bodySpecialDashSpeed: 50.31
   punchTiming:
     startupFrames: 20
     activeFrames: 15
@@ -1774,8 +1778,8 @@ MonoBehaviour:
     startupFrames: 0
     activeFrames: 0
   specialTiming:
-    startupFrames: 0
-    activeFrames: 4
+    startupFrames: 35
+    activeFrames: 0
   punchAtk: 10
   punchMissFrames: 31
   punchHitFrames: 30
@@ -1964,7 +1968,7 @@ MonoBehaviour:
   specialHitStopFrames: 5
   specialKnockback:
     horizontalSpeed: 2
-    upSpeed: 5
+    upSpeed: 50.6
   specialStrength: 2
   specialStunFrames: 10
   specialHitbox:

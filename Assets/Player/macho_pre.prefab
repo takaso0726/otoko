@@ -1279,6 +1279,9 @@ MonoBehaviour:
   enableF8DebugKey: 1
   enableF10DebugKey: 1
   f10DebugFontSize: 18
+  isDummy: 0
+  dummyAutoRefillHp: 1
+  dummyReserveFrames: 120
   enableArrowKeyAnimation: 0
   enableDpadAnimation: 0
   upArrowAnimation:
@@ -1314,15 +1317,10 @@ MonoBehaviour:
   maxMoveAnimSpeed: 1.4
   minMoveSpeedRatio: 0.4
   minPosition: {x: -10, y: 0, z: -10}
-  maxPosition: {x: 10, y: 10, z: 10}
+  maxPosition: {x: 10, y: 30, z: 10}
   limitByFootPosition: 1
   force: {x: 0, y: 500, z: 0}
   Jumpflag: 0
-  landByHeight: 1
-  landTriggerHeight: 0.29
-  groundY: 0
-  landFallSpeedThreshold: -0.0001
-  landBoolHoldSeconds: 0.3
   HP: 1000
   maxHP: 1000
   atk: 10
@@ -1418,6 +1416,7 @@ MonoBehaviour:
   enableHeadHitboxOnAttack: 0
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
+  bodySpecialDashSpeed: 8
   punchTiming:
     startupFrames: 25
     activeFrames: 7
@@ -1707,6 +1706,7 @@ MonoBehaviour:
   hideOpponentDuringRebornFreeze: 1
   hideOpponentOnDualDownReborn: 1
   enableRebornReturnToSpawn: 1
+  hideOpponentWhileDown: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75
