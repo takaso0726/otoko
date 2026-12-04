@@ -170,7 +170,14 @@ public class InGame1V1CPUResultController : MonoBehaviour
         [Tooltip("【アイコン本体の大きさ調整】アイコンの元の大きさに掛ける倍率。1=そのまま、1.2=少し大きく。\n"
                  + "光るアウトラインもこの倍率に合わせて拡大縮小される（光る側だけの微調整は Glow Scale）。")]
         public float iconScale = 1f;
-        [Tooltip("遷移先のシーン名。Build Settingsに登録されている必要がある。ゲーム終了の項目は \"QUIT\" にする。")]
+#if UNITY_EDITOR
+        [Tooltip("遷移先のシーンアセット。ここにシーンをドラッグ＆ドロップすると、下のScene To Loadにシーン名が自動で入る。\n"
+                 + "※Build Settings（Scenes In Build）に登録されている必要がある。\n"
+                 + "※ゲーム終了の項目は、ここを空にして Scene To Load に QUIT と入力する。")]
+        public UnityEditor.SceneAsset sceneAsset;
+#endif
+        [Tooltip("実際に遷移するシーン名。Scene Assetを設定すると、そのシーン名で自動的に上書きされる（手入力も可）。\n"
+                 + "ゲーム終了の項目は、Scene Assetを空にして \"QUIT\" と入力する。")]
         public string sceneToLoad;
         [Tooltip("選択中に光らせる、アイコンの外側に重ねて配置したアウトライン用オブジェクト（Imageなど）。\n"
                  + "シーン内のオブジェクト、またはプロジェクト内のPrefab（メニューが出る時にアイコンと同じ親の下へ生成される）を指定できる。")]
@@ -223,7 +230,7 @@ public class InGame1V1CPUResultController : MonoBehaviour
 
     [Header("入力の制限")]
     [Tooltip("ONにすると、リザルト画面では人間プレイヤー（1P）のコントローラー（デバイス）の操作だけを受け付ける。\n"
-             + "勝敗に関係なく1Pだけが操作でき、CPU側（PlayerInputが無い／1P以外のPlayer）の入力は無視する。\n"
+             + "勝敗に関係なく（CPUが勝った場合も）1Pだけが操作でき、CPU側のPlayerは自動で操作を止める（Disable On Resultの設定は不要）。\n"
              + "メニューの選択・決定、攻撃ボタンの連打カウントのどちらにも適用される。\n"
              + "※1PのPlayer（PlayerInputのPlayer Indexが0）やデバイスが取得できない場合は、制限せず全員の操作を受け付ける。")]
     [FormerlySerializedAs("winnerOnlyInput")] // 旧「Winner Only Input」の設定を引き継ぐ
@@ -233,6 +240,7 @@ public class InGame1V1CPUResultController : MonoBehaviour
     Player humanPlayer;
     readonly System.Collections.Generic.List<InputDevice> humanDevices = new System.Collections.Generic.List<InputDevice>();
 
+    float nextPlayerSyncTime; // 次にPlayerへリザルト設定を適用し直す時刻（Time.unscaledTime）
     int hitCount;
     int revealedStageCount; // crackStageSpritesのうち、すでに表示済みの枚数
     bool isTransitioning;
@@ -412,7 +420,7 @@ public class InGame1V1CPUResultController : MonoBehaviour
     void Start()
     {
         if (se == null) se = GetComponent<AudioSource>();
-        RefreshHumanRestriction();
+        SyncPlayersForResult();
     }
 
     void OnDisable()
@@ -429,7 +437,41 @@ public class InGame1V1CPUResultController : MonoBehaviour
     void OnValidate()
     {
         if (bgmSource != null) bgmSource.volume = winnerBGMVolume;
+#if UNITY_EDITOR
+        SyncMenuSceneNames();
+#endif
     }
+
+#if UNITY_EDITOR
+    // メニュー項目のScene Asset（シーンアセット）が設定されていたら、そのシーン名をScene To Loadへ書き込む。
+    // Scene Assetが空の項目は何もしない（手入力のシーン名や "QUIT" はそのまま残る）。
+    void SyncMenuSceneNames()
+    {
+        if (menuItems == null) return;
+
+        foreach (var item in menuItems)
+        {
+            if (item == null || item.sceneAsset == null) continue;
+
+            string sceneName = item.sceneAsset.name;
+            if (item.sceneToLoad == sceneName) continue;
+            item.sceneToLoad = sceneName;
+
+            // Build Settingsに入っていないと実行時にシーンを読み込めないので、設定した時に一度だけ警告する
+            string path = UnityEditor.AssetDatabase.GetAssetPath(item.sceneAsset);
+            bool inBuild = false;
+            foreach (var scene in UnityEditor.EditorBuildSettings.scenes)
+            {
+                if (scene.enabled && scene.path == path) { inBuild = true; break; }
+            }
+            if (!inBuild)
+            {
+                Debug.LogWarning($"[InGame1V1CPUResultController] シーン'{sceneName}'がBuild Settings（Scenes In Build）に登録されていません。" +
+                                 "このままでは実行時に遷移できません。File > Build Settings でシーンを追加してください。", this);
+            }
+        }
+    }
+#endif
 
     /// <summary>勝者キャラ出現BGMの音量を変更する（0〜1）。再生中でも即反映。外部（設定画面のスライダー等）からも呼べる。</summary>
     public void SetWinnerBGMVolume(float volume)
@@ -472,8 +514,17 @@ public class InGame1V1CPUResultController : MonoBehaviour
         return pad != null && control == pad.buttonSouth;
     }
 
-    // 人間プレイヤー（1P）のPlayerと使用デバイスを探し直し、1P以外（CPU側）のPlayerの攻撃入力を無効にする。
-    // 1Pが見つからない場合は制限しない（全員の操作を受け付ける）。
+    // このPlayerがCPU側か（AI操作中、またはこれからAI操作になる予定のキャラか）。
+    static bool IsCpuPlayer(Player player, out PlayerCPU cpu)
+    {
+        cpu = player != null ? player.GetComponent<PlayerCPU>() : null;
+        return player != null && (player.IsAiControlled || (cpu != null && cpu.IsCpuSide));
+    }
+
+    // 人間プレイヤー（1P）のPlayerと使用デバイスを探し直し、CPU側のPlayerの操作を止める。
+    //   ・CPU側：AIの入力を止め（PlayerCPU.FreezeForResult）、リザルトの攻撃入力も受け付けない。
+    //   ・人間（1P）：勝敗に関係なく、常に操作できる。CPUが勝った場合でも同じ。
+    // 1Pが見つからない場合は、CPU以外のPlayerの操作を全て受け付ける。
     void RefreshHumanRestriction()
     {
         humanPlayer = null;
@@ -481,26 +532,68 @@ public class InGame1V1CPUResultController : MonoBehaviour
 
         var players = FindObjectsByType<Player>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 
+        // 先にCPU側のAIを止める（リザルト中にCPUが動いたり攻撃したりしないようにする）
+        foreach (var player in players)
+        {
+            if (IsCpuPlayer(player, out var cpu) && cpu != null) cpu.FreezeForResult(true);
+        }
+
         if (humanOnlyInput)
         {
-            // 人間プレイヤーは常に1P（PlayerInputのプレイヤー番号が0）。
-            // CPUのPlayerは、PlayerInputが無いか、別のプレイヤー番号になっている想定。
+            // 人間プレイヤーは1P（PlayerInputのプレイヤー番号が0）。CPUのPlayerは対象外にする。
             foreach (var player in players)
             {
+                if (IsCpuPlayer(player, out _)) continue;
                 var pi = player.PlayerInputComponent;
                 if (pi != null && pi.playerIndex == 0)
                 {
                     humanPlayer = player;
-                    foreach (var device in pi.devices) humanDevices.Add(device);
                     break;
+                }
+            }
+
+            // プレイヤー番号で見つからない時は、デバイスが割り当たっているCPU以外のPlayerを1Pとみなす
+            if (humanPlayer == null)
+            {
+                foreach (var player in players)
+                {
+                    if (IsCpuPlayer(player, out _)) continue;
+                    var pi = player.PlayerInputComponent;
+                    if (pi != null && pi.enabled && pi.devices.Count > 0)
+                    {
+                        humanPlayer = player;
+                        break;
+                    }
+                }
+            }
+
+            if (humanPlayer != null)
+            {
+                var pi = humanPlayer.PlayerInputComponent;
+                if (pi != null)
+                {
+                    foreach (var device in pi.devices) humanDevices.Add(device);
                 }
             }
         }
 
         foreach (var player in players)
         {
-            player.SetResultInputEnabled(humanPlayer == null || player == humanPlayer);
+            bool isCpu = IsCpuPlayer(player, out _);
+            bool enabledInput = humanPlayer != null ? player == humanPlayer : !isCpu;
+            player.SetResultInputEnabled(enabledInput);
         }
+    }
+
+    // リザルト画面で、シーン内のPlayerを「リザルト画面モード＋CPU停止＋1Pだけ操作可」に揃える。
+    // CPU戦のリザルトでは、1P／CPUがこの画面の開始後に生成されることがあるため、Update から定期的に呼んで取りこぼさない。
+    void SyncPlayersForResult()
+    {
+        foreach (var player in FindObjectsByType<Player>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!player.IsResultMode) player.SetResultMode(true);
+        }
+        RefreshHumanRestriction();
     }
 
     // このデバイスからの操作を受け付けてよいか。人間プレイヤー（1P）のデバイスが特定できていない時は全て許可。
@@ -862,6 +955,13 @@ public class InGame1V1CPUResultController : MonoBehaviour
         if (Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame)
         {
             ShowDebugCharacter();
+        }
+
+        // 画面の開始後に生成されたPlayer（1P／CPU）にも、リザルト用の設定とCPU停止を適用する
+        if (!isTransitioning && Time.unscaledTime >= nextPlayerSyncTime)
+        {
+            nextPlayerSyncTime = Time.unscaledTime + 0.25f;
+            SyncPlayersForResult();
         }
 
         if (!menuOpen || isTransitioning) return;

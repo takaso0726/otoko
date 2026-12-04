@@ -94,6 +94,10 @@ public class PlayerCPU : MonoBehaviour
         [Header("ダウン中の復活連打")]
         [Tooltip("連打の間隔（フレーム）。小さいほど速く連打する。")]
         public int mashIntervalFrames = 9;
+        [Tooltip("連打間隔のゆらぎ（フレーム）。間隔を ±この値 の範囲でランダムに変えて、機械的になりすぎないようにする。0なら一定間隔。")]
+        public int mashJitterFrames = 2;
+        [Tooltip("漢気ゲージが足りている時、何回連打してから漢気復活（L1）を押すか。0なら1回目で即復活。大きいほど、しっかり連打してからゲージを使う。")]
+        public int kankiReviveAfterMashes = 4;
 
         [Header("行動パターン（間合い・重み・手順）")]
         public List<Pattern> patterns = new List<Pattern>();
@@ -126,6 +130,9 @@ public class PlayerCPU : MonoBehaviour
 
     Player player;
     float mashTimer;
+    int downMashCount;         // 今回のダウン中に連打した回数
+    bool wasDown;              // 前フレームもダウン中だったか
+    bool frozenForResult;      // リザルト画面などで、AIの操作を止めているか
     float gapTimer;            // 次の判断／手順までの待ち（フレーム）
     float moveX, moveY;
     bool attackYPending;       // 上/しゃがみ入力は、技を出した次のフレームで戻す
@@ -197,36 +204,65 @@ public class PlayerCPU : MonoBehaviour
         return matchCpu != matchHuman;
     }
 
+    // CPU側か人間側かを判定する（副作用なし）。
+    //   戻り値：1=CPU／0=人間／-1=まだ判定できない（PlayerName が決まるのを待っている）
+    int DecideSide(out string reason)
+    {
+        reason = "テスト（Override Difficulty）";
+        if (overrideDifficulty || !onlyInCpuBattle) return 1;
+
+        if (!CpuBattleSession.IsCpuBattle)
+        {
+            reason = "CPU戦ではない";
+            return 0;
+        }
+
+        if (identifyMode == CpuIdentifyMode.SelectedCharacter && JudgeBySelectedCharacter(out bool isCpu))
+        {
+            reason = isCpu ? "CPUが選んだキャラ" : "1Pが選んだキャラ";
+            return isCpu ? 1 : 0;
+        }
+
+        // PlayerName で判定（PlayerName は生成側が設定するので、決まるまで少し待つ）
+        if (player == null || string.IsNullOrEmpty(player.PlayerName)) return -1;
+        reason = $"PlayerName={player.PlayerName}";
+        return player.PlayerName == cpuPlayerName ? 1 : 0;
+    }
+
+    // このキャラがCPU側か（AI有効化済み、またはこれから有効化される予定か）。リザルト画面の制御が使う。
+    public bool IsCpuSide
+    {
+        get
+        {
+            if (aiActive) return true;
+            return DecideSide(out _) == 1;
+        }
+    }
+
+    // リザルト画面などで、CPUの操作を止める／再開する。止めている間は、移動・攻撃・連打の入力を一切出さない。
+    public void FreezeForResult(bool on)
+    {
+        frozenForResult = on;
+        if (on)
+        {
+            AbortPattern();
+            if (player != null && aiActive) player.AiSetMove(Vector2.zero);
+        }
+    }
+
     // このキャラがCPUかどうかを判定し、CPUならAI操作を有効化する。判定できない間は false を返して待つ。
     bool TryActivate()
     {
-        bool shouldBeCpu = true;
-        string reason = "テスト（Override Difficulty）";
-        if (!overrideDifficulty && onlyInCpuBattle)
+        int side = DecideSide(out string reason);
+        if (side < 0)
         {
-            if (!CpuBattleSession.IsCpuBattle)
-            {
-                shouldBeCpu = false;
-                reason = "CPU戦ではない";
-            }
-            else if (identifyMode == CpuIdentifyMode.SelectedCharacter && JudgeBySelectedCharacter(out shouldBeCpu))
-            {
-                reason = shouldBeCpu ? "CPUが選んだキャラ" : "1Pが選んだキャラ";
-            }
-            else
-            {
-                // PlayerName で判定（PlayerName は生成側が設定するので、決まるまで少し待つ）
-                if (string.IsNullOrEmpty(player.PlayerName))
-                {
-                    activationWaitFrames++;
-                    if (activationWaitFrames == 120)
-                        Debug.LogWarning("[PlayerCPU] PlayerName が空のままです。CPU側のキャラの PlayerName に Cpu Player Name と同じ名前を設定してください。", this);
-                    return false;
-                }
-                shouldBeCpu = player.PlayerName == cpuPlayerName;
-                reason = $"PlayerName={player.PlayerName}";
-            }
+            activationWaitFrames++;
+            if (activationWaitFrames == 120)
+                Debug.LogWarning("[PlayerCPU] PlayerName が空のままです。CPU側のキャラの PlayerName に Cpu Player Name と同じ名前を設定してください。", this);
+            return false;
         }
+
+        bool shouldBeCpu = side == 1;
         if (logDecisions) Debug.Log($"[PlayerCPU] 判定：{(shouldBeCpu ? "CPU" : "人間")}（{reason} / キャラ名={MyCharacterName()}）", this);
 
         if (!shouldBeCpu)
@@ -255,11 +291,26 @@ public class PlayerCPU : MonoBehaviour
     //-----------------------------------------------------
     // メインループ
     //-----------------------------------------------------
+    // 連打の次の間隔（フレーム）。難易度ごとの mashIntervalFrames を基準に、mashJitterFrames ぶんゆらがせる
+    float NextMashInterval(Profile p)
+    {
+        int j = Mathf.Max(0, p.mashJitterFrames);
+        float v = p.mashIntervalFrames + (j > 0 ? Random.Range(-j, j + 1) : 0);
+        return Mathf.Max(1f, v);
+    }
+
     void Update()
     {
         if (player == null) return;
         if (!aiActive && !TryActivate()) return;
         if (!player.IsAiControlled) return;
+
+        // リザルト画面など：CPUは何も操作しない（移動・攻撃・ダウン中の連打も含めて止める）
+        if (frozenForResult)
+        {
+            player.AiSetMove(Vector2.zero);
+            return;
+        }
 
         float frames = Time.deltaTime * Player.FramesPerSecond;
         Profile p = Current;
@@ -269,15 +320,29 @@ public class PlayerCPU : MonoBehaviour
         {
             AbortPattern();
             player.AiSetMove(Vector2.zero);
+
+            // ダウンした直後：連打数を数え直し、最初の1回は1間隔ぶん待ってから押す
+            if (!wasDown)
+            {
+                wasDown = true;
+                downMashCount = 0;
+                mashTimer = NextMashInterval(p);
+            }
+
             mashTimer -= frames;
             if (mashTimer <= 0f)
             {
-                mashTimer = Mathf.Max(1, p.mashIntervalFrames);
-                player.AiPress(Player.AiButton.Punch);
-                if (player.AiCanUseSpecial) player.AiPress(Player.AiButton.Special); // ゲージがあれば漢気復活も要求
+                mashTimer += NextMashInterval(p);   // 余りを引き継いで、フレームレートが変わっても平均速度を保つ
+                downMashCount++;
+
+                // 1回の連打につきボタンは1つだけ押す（以前はパンチと必殺技を同時に押して連打数が2倍になっていた）。
+                // 漢気ゲージが足りていて、規定回数ぶん連打したあとは、その1回をL1（漢気復活）にする。
+                bool useKanki = player.AiCanKankiRevive && downMashCount > Mathf.Max(0, p.kankiReviveAfterMashes);
+                player.AiPress(useKanki ? Player.AiButton.Special : Player.AiButton.Punch);
             }
             return;
         }
+        wasDown = false;
 
         // 開始演出・復活演出中は何もしない
         if (Player.IsActionFrozen)
@@ -620,7 +685,7 @@ public class PlayerCPU : MonoBehaviour
             guardChance = 0.10f, antiAirChance = 0.05f, pressureChance = 0.10f,
             counterAfterGuardChance = 0.10f,
             counterSteps = new List<Step> { S(CpuAction.Punch, 20) },
-            mashIntervalFrames = 14,
+            mashIntervalFrames = 14, mashJitterFrames = 3, kankiReviveAfterMashes = 8,
             patterns = new List<Pattern>
             {
                 P("接近",       5f, Near, Far, false, S(CpuAction.Forward, 20)),
@@ -641,7 +706,7 @@ public class PlayerCPU : MonoBehaviour
             guardChance = 0.40f, antiAirChance = 0.35f, pressureChance = 0.40f,
             counterAfterGuardChance = 0.40f,
             counterSteps = new List<Step> { S(CpuAction.Punch, 10), S(CpuAction.Kick, 20) },
-            mashIntervalFrames = 9,
+            mashIntervalFrames = 9, mashJitterFrames = 2, kankiReviveAfterMashes = 5,
             patterns = new List<Pattern>
             {
                 P("接近",           4f,   Near, Far, false, S(CpuAction.Forward, 15)),
@@ -665,7 +730,7 @@ public class PlayerCPU : MonoBehaviour
             guardChance = 0.75f, antiAirChance = 0.80f, pressureChance = 0.85f,
             counterAfterGuardChance = 0.80f,
             counterSteps = new List<Step> { S(CpuAction.Punch, 4), S(CpuAction.Punch, 4), S(CpuAction.Kick, 15) },
-            mashIntervalFrames = 6,
+            mashIntervalFrames = 6, mashJitterFrames = 1, kankiReviveAfterMashes = 3,
             patterns = new List<Pattern>
             {
                 P("接近",           3f,   Near, Far, false, S(CpuAction.Forward, 10)),

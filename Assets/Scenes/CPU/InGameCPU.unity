@@ -2231,11 +2231,11 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 750834239}
-  - component: {fileID: 750834241}
   - component: {fileID: 750834238}
   - component: {fileID: 750834240}
   - component: {fileID: 750834242}
   - component: {fileID: 750834243}
+  - component: {fileID: 750834244}
   m_Layer: 0
   m_Name: GameMNG
   m_TagString: Untagged
@@ -2296,7 +2296,7 @@ MonoBehaviour:
   startBgmAfterIntro: 1
   gameOverSceneName: GameOver
   gameClearSceneName: GameClear
-  inGame1v1ResultSceneName: Judgment
+  inGame1v1ResultSceneName: JudgmentCPU
   pauseMenuRoot: {fileID: 1882221741}
   pauseMenuButtons:
   - button: {fileID: 2131751638}
@@ -2430,45 +2430,6 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &750834241
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 750834237}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c211e6f0c49a6b749a55de866adee0f8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GameInputManager
-  debugCharacterPrefabs:
-  - {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
-  - {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
-  - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
-  - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
-  - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  debugPlayer1Character: 0
-  debugPlayer2Character: 0
-  debugSpawnKey: 102
-  characterPrefabs:
-  - characterName: Player1
-    prefab: {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
-  - characterName: Player2
-    prefab: {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  - characterName: YANGKY
-    prefab: {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
-  - characterName: MACHO
-    prefab: {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
-  - characterName: RIKISHI
-    prefab: {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
-  player1SpawnPoint: {fileID: 1435874237}
-  player2SpawnPoint: {fileID: 1195980007}
-  fallbackPrefab: {fileID: 0}
-  gameMNG: {fileID: 0}
-  cameraController: {fileID: 0}
-  player1ControlScheme: 
-  player2ControlScheme: 
 --- !u!114 &750834242
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2528,6 +2489,45 @@ MonoBehaviour:
   targetCamera: {fileID: 330585545}
   offsetWhenFacingPositiveZ: {x: 0, y: 0, z: 0}
   offsetWhenFacingNegativeZ: {x: 0, y: 0, z: 0}
+--- !u!114 &750834244
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 750834237}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80cb951fd544fcd49936b54299e31338, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameInputManagerCPU
+  debugCharacterPrefabs:
+  - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
+  - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
+  - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
+  - {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
+  - {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
+  debugPlayer1Character: 0
+  debugCpuCharacter: 1
+  debugDifficulty: 0
+  debugSpawnKey: 102
+  characterPrefabs:
+  - characterName: Player1
+    prefab: {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
+  - characterName: Player2
+    prefab: {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
+  - characterName: YANGKY
+    prefab: {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
+  - characterName: MACHO
+    prefab: {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
+  - characterName: RIKISHI
+    prefab: {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
+  player1SpawnPoint: {fileID: 1435874237}
+  cpuSpawnPoint: {fileID: 1195980007}
+  fallbackPrefab: {fileID: 0}
+  gameMNG: {fileID: 0}
+  cameraController: {fileID: 0}
+  player1ControlScheme: 
 --- !u!1 &787870077
 GameObject:
   m_ObjectHideFlags: 0

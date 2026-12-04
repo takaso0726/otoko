@@ -367,7 +367,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 119570595}
-  - component: {fileID: 119570594}
+  - component: {fileID: 119570596}
   m_Layer: 0
   m_Name: JudgmentController.cs
   m_TagString: Untagged
@@ -375,7 +375,22 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &119570594
+--- !u!4 &119570595
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 119570593}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -9.98495, y: 4.74095, z: 0.54}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &119570596
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -384,9 +399,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 119570593}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c46486bd5f410e74caa3b8fa2490925e, type: 3}
+  m_Script: {fileID: 11500000, guid: 3fb7fb9f2a2f8df4e9b0b56ed757e326, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InGame1V1ResultController
+  m_EditorClassIdentifier: Assembly-CSharp::InGame1V1CPUResultController
   se: {fileID: 216452529}
   hitAnyButtonText: {fileID: 0}
   crackEffect: {fileID: 0}
@@ -403,25 +418,25 @@ MonoBehaviour:
   crackBaseSortingOrder: 0
   crackStageInterval: 0.5
   slowStageCount: 4
-  crackStageIntervalFast: 0.23
-  crackFadeDuration: 0.1
+  crackStageIntervalFast: 0.15
+  crackFadeDuration: 0.15
   crackFadeCurve:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
-      time: -0.000233353
-      value: -0.00014953758
-      inSlope: -0.38627955
-      outSlope: -0.38627955
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 1
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
-      outWeight: 0.03837648
+      outWeight: 0
     - serializedVersion: 3
       time: 1
       value: 1
-      inSlope: 2
-      outSlope: 2
+      inSlope: 1
+      outSlope: 0
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -432,6 +447,11 @@ MonoBehaviour:
   timedTexts:
   - text: {fileID: 10186380}
     hideAfterSeconds: 1.5
+  playerWinObject: {fileID: 0}
+  cpuWinObject: {fileID: 0}
+  drawObject: {fileID: 0}
+  showWinnerCharacterWhenCpuWins: 1
+  disableOnResult: []
   winnerCharacters:
   - characterName: Player1
     displayObject: {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
@@ -455,6 +475,7 @@ MonoBehaviour:
   faceTargetCamera: {fileID: 816588688}
   faceCameraYawOffset: 0
   debugForceWinner: 0
+  debugF9CharacterName: 
   useAttackButtonForCracks: 1
   requiredHits: 1
   aButtonOnly: 1
@@ -467,6 +488,7 @@ MonoBehaviour:
     iconAnchor: {fileID: 1151180366}
     iconOffset: {x: 0, y: 0, z: -3}
     iconScale: 0.4
+    sceneAsset: {fileID: 102900000, guid: 82c2058240acdff4aae7d023ca1f03ba, type: 3}
     sceneToLoad: Select
     glowOutline: {fileID: 2390241429687231412, guid: 62ca8530b439e364d93dbd311ad17b3c, type: 3}
     glowOffset: {x: 0, y: 0.1, z: 0}
@@ -476,7 +498,8 @@ MonoBehaviour:
     iconAnchor: {fileID: 1958759557}
     iconOffset: {x: 0, y: 0, z: -3}
     iconScale: 0.4
-    sceneToLoad: Title
+    sceneAsset: {fileID: 102900000, guid: 208835b339275bf4fb5c3ccaf5d83a60, type: 3}
+    sceneToLoad: TItle
     glowOutline: {fileID: 1701466460138517899, guid: 92ebb68a0bb0325479d598bfa23075b0, type: 3}
     glowOffset: {x: 0, y: 0.1, z: 0}
     glowScale: 1
@@ -485,7 +508,8 @@ MonoBehaviour:
     iconAnchor: {fileID: 1890556756}
     iconOffset: {x: 0, y: 0, z: -3}
     iconScale: 0.4
-    sceneToLoad: InGame1v1
+    sceneAsset: {fileID: 102900000, guid: 350bc0a4a39aa504bb8a78aae2b61798, type: 3}
+    sceneToLoad: InGameCPU
     glowOutline: {fileID: 6561721605819217326, guid: 9579a9c1ee69b2f419ee09dc09267e4e, type: 3}
     glowOffset: {x: 0, y: 0.1, z: 0}
     glowScale: 0.25
@@ -499,22 +523,7 @@ MonoBehaviour:
   selectSE: {fileID: 8300000, guid: 2fc70cfe42e586e4680986a24fdbabd2, type: 3}
   decideSE: {fileID: 8300000, guid: 43301a7900b4a194185c4ebf8caac99b, type: 3}
   quitPopup: {fileID: 0}
-  winnerOnlyInput: 1
---- !u!4 &119570595
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 119570593}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -9.98495, y: 4.74095, z: 0.54}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  humanOnlyInput: 0
 --- !u!1 &216452528
 GameObject:
   m_ObjectHideFlags: 0

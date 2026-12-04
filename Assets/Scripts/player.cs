@@ -549,6 +549,10 @@ public class Player : MonoBehaviour
     [SerializeField] float grabFailHorizontalSpeed = 3f;
     [Tooltip("★追加：投げ不成立時に、お互いを後方へ吹き飛ばす上方向の初速。大きいほど放物線の弧が高くなる。")]
     [SerializeField] float grabFailUpSpeed = 3f;
+    [Tooltip("★追加：掴んでいる間に方向入力（前／後）をした時は、拘束時間の終了を待たずに即座に投げ飛ばす。\n" +
+             "投げ飛ばした後、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
+             "※拘束時間の残りがこれより短ければ、残り時間のほうが使われる。")]
+    [SerializeField] int throwReleaseRecoveryFrames = 20;
     [Tooltip("★追加：掴みが成立してから、方向入力による即時投げを受け付け始めるまでのフレーム数（60F=1秒）。\n" +
              "この間は入力しても投げに移行せず、掴んだ状態を保つ。この間の入力は先行入力としては扱わず、\n" +
              "経過後も入力し続けている（押しっぱなし）場合に投げが決まる。")]
@@ -564,16 +568,6 @@ public class Player : MonoBehaviour
     [Tooltip("相手を固定する位置。掴んでいる側のルート位置からの相対位置で、掴んでいる側の向きに合わせて回転する（左右どちらを向いていても同じ見た目になる）。\n" +
              "Z＝前方（向いている方向）へのズレ／Y＝高さ／X＝奥行き（通常は0）。")]
     [SerializeField] Vector3 grabHoldOffset = new Vector3(0f, 2.5f, 0.5f);
-
-    [Header("【投げ】投げの後隙（行動不能フレーム）")]
-    [Tooltip("★追加：投げが成立して相手を投げ飛ばした後の後隙。投げ飛ばしてから、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
-             "※掴んでいる間の方向入力で、拘束時間の終了を待たずに投げた場合：拘束時間の残りがこれより短ければ、残り時間のほうが使われる。\n" +
-             "※拘束時間が切れて投げた場合：この値だけ必ず硬直する。0なら硬直なし。")]
-    [SerializeField] int throwReleaseRecoveryFrames = 20;
-    [Tooltip("★追加：投げの空振りの後隙。手が相手に触れないまま、投げ動作の受付フレーム数（throwFrames）が終わった後に、さらに行動できない硬直フレーム数（60F=1秒）。0なら硬直なし。")]
-    [SerializeField] int throwWhiffRecoveryFrames = 20;
-    [Tooltip("★追加：掴んだ相手に脱出された時の後隙。脱出された後に、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。0なら脱出された瞬間に行動できる。")]
-    [SerializeField] int throwEscapedRecoveryFrames = 20;
 
     //=====================================================
     // ■ 11 【ガード】仁王立ち
@@ -1385,7 +1379,6 @@ public class Player : MonoBehaviour
 
     bool canThrow = true;            // 投げの多重発生を防ぐフラグ
     bool throwReaching;              // ★追加：投げ動作中で、まだ掴みが成立しておらず手の当たり判定の接触を待っている間（接触した瞬間にfalseになる）
-    bool throwInRecovery;             // ★追加：投げの後隙（行動不能の硬直）に入っているか。EnterThrowでfalseに戻る
 
     // ★追加：投げ（掴み）仕様変更用の相互参照・タイマー
     Player grabbedTarget;            // 自分が今掴んでいる相手（掴む側の時だけ使用。掴んでいなければnull）
@@ -1754,7 +1747,8 @@ public class Player : MonoBehaviour
     void Awake()
     {
         if (autoDetectResultScene && !isResultMode
-            && FindAnyObjectByType<InGame1V1ResultController>(FindObjectsInactive.Include) != null)
+            && (FindAnyObjectByType<InGame1V1ResultController>(FindObjectsInactive.Include) != null
+                || FindAnyObjectByType<InGame1V1CPUResultController>(FindObjectsInactive.Include) != null)) // CPU戦のリザルトも検知する
         {
             isResultMode = true;
             DLog($"[{PlayerName}] リザルト画面を検知したため、リザルト画面モードで起動します");
@@ -3017,6 +3011,8 @@ public class Player : MonoBehaviour
 
     public bool AiIsInAir => !Jumpflag;
     public bool AiCanUseSpecial => CanUseSpecial();
+    // 漢気復活（L1）に必要なゲージが足りているか（CPUが「連打してから漢気復活する」判断に使う）
+    public bool AiCanKankiRevive => enableKankiRevive && kankiGauge >= kankiGaugePerBar * Mathf.Max(1, kankiReviveBarCost);
     public Transform AiOpponent => GetOpponentTransform();
     public Player AiOpponentPlayer => enemyPlayer;
 
@@ -4555,7 +4551,6 @@ public class Player : MonoBehaviour
         currentState = PlayerState.Throw;
         stateTimer = throwFrames;
         throwGrabbedThisThrow = false;   // ★追加：まだ掴めていない（掴めないまま終われば空振り）
-        throwInRecovery = false;      // ★追加：後隙状態をリセット
         missSePlayedThisAttack = false;
         pendingAttackSe = null;
         animator.SetTrigger("Throw-start"); // 掴み（ホールド）モーション。飛ばす瞬間は別トリガー"Throw-release"を使う
@@ -4725,17 +4720,7 @@ public class Player : MonoBehaviour
         DisableAllHitboxes();
         isGuarding = false;
         canThrow = true;
-        // ★追加：脱出された後隙。Throw状態のまま硬直させ、時間が来たらTickBusyStateがIdleへ戻す（0ならこれまで通り即Idle）。
-        if (throwEscapedRecoveryFrames > 0)
-        {
-            throwInRecovery = true;
-            throwReaching = false;
-            stateTimer = throwEscapedRecoveryFrames;
-        }
-        else
-        {
-            currentState = PlayerState.Idle;
-        }
+        currentState = PlayerState.Idle;
         animator.SetTrigger("Throw-whiff"); // 投げ失敗（逃げられた）演出用トリガー
     }
 
@@ -5127,7 +5112,6 @@ public class Player : MonoBehaviour
         {
             ResolveThrowLaunch(); // 方向入力ありなので必ず「投げ成立」になる（grabbedTargetはnullに戻る）
             stateTimer = Mathf.Min(stateTimer, throwReleaseRecoveryFrames); // 投げ飛ばしモーションぶんだけ硬直してからIdleへ戻る
-            throwInRecovery = true; // ★追加：以降は後隙（硬直）として消化する
             return;
         }
 
@@ -5159,26 +5143,12 @@ public class Player : MonoBehaviour
         }
 
         // ★追加：相手を一度も掴めないまま投げ動作が終わったら空振り
-        if (currentState == PlayerState.Throw && !throwGrabbedThisThrow && !throwInRecovery) PlayMissSe(); // ★変更：後隙に入る前の1回だけ
+        if (currentState == PlayerState.Throw && !throwGrabbedThisThrow) PlayMissSe();
 
         // ★追加：掴み拘束が時間切れになった＝相手が脱出できなかった場合、ここで実際に投げ飛ばす
-        if (currentState == PlayerState.Throw && !throwInRecovery) // ★変更：後隙中は再判定しない
+        if (currentState == PlayerState.Throw)
         {
             ResolveThrowLaunch();
-            // ★追加：投げの後隙。空振り／拘束時間切れで投げ飛ばした場合は、Throw状態のまま硬直してからIdleへ戻る。
-            //   （方向入力なしの投げ不成立はThrown状態へ移るため、ここには入らない）
-            if (currentState == PlayerState.Throw)
-            {
-                int recovery = throwGrabbedThisThrow ? throwReleaseRecoveryFrames : throwWhiffRecoveryFrames;
-                if (recovery > 0)
-                {
-                    throwInRecovery = true;
-                    throwReaching = false;
-                    DisableAllHitboxes();
-                    stateTimer = recovery;
-                    return;
-                }
-            }
         }
 
         // ★追加：投げ不成立（方向入力なしのタイムアウト）で自分自身もPushBackFromGrabFailure()により
@@ -5201,7 +5171,6 @@ public class Player : MonoBehaviour
         isGuarding = false;
         canThrow = true;
         throwReaching = false; // ★追加：掴めないまま投げ動作が終わった場合も、掴み待ちを終える
-        throwInRecovery = false;
         currentState = PlayerState.Idle;
     }
 
