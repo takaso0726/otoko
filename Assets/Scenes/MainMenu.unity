@@ -989,19 +989,31 @@ MonoBehaviour:
   items:
   - label: 1v1
     anchor: {fileID: 1570440073}
-    sceneToLoad: Select
+    action: 0
+    scene:
+      sceneAsset: {fileID: 102900000, guid: ff8ff38a96278d64e9ba4c4d32b2f759, type: 3}
+      sceneName: Select
     glowOutline: {fileID: 656065941}
   - label: CPU
     anchor: {fileID: 474098733}
-    sceneToLoad: SelectCPU
+    action: 0
+    scene:
+      sceneAsset: {fileID: 102900000, guid: 82c2058240acdff4aae7d023ca1f03ba, type: 3}
+      sceneName: Select
     glowOutline: {fileID: 1945320399}
   - label: O.I
     anchor: {fileID: 1140418622}
-    sceneToLoad: O.I
+    action: 0
+    scene:
+      sceneAsset: {fileID: 102900000, guid: f9331e3fe15448745943655fe3374b03, type: 3}
+      sceneName: O.I
     glowOutline: {fileID: 858639413}
   - label: Setting
     anchor: {fileID: 1824668708}
-    sceneToLoad: Setting
+    action: 0
+    scene:
+      sceneAsset: {fileID: 102900000, guid: f8d0dea2ee04f494693c1420e255898a, type: 3}
+      sceneName: Setting
     glowOutline: {fileID: 1561761484}
   glowPulseSpeed: 3
   glowMinAlpha: 0.4
@@ -1014,7 +1026,9 @@ MonoBehaviour:
   decideSE: {fileID: 8300000, guid: 43301a7900b4a194185c4ebf8caac99b, type: 3}
   idleShowcase: {fileID: 0}
   quitPopup: {fileID: 0}
-  backSceneFallback: Title
+  backSceneFallback:
+    sceneAsset: {fileID: 0}
+    sceneName: 
 --- !u!212 &1160619188
 SpriteRenderer:
   serializedVersion: 2

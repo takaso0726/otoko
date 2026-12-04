@@ -7,8 +7,8 @@ public class ColliderVisualizer_Red : MonoBehaviour
 {
     Dictionary<Collider, GameObject> dict = new Dictionary<Collider, GameObject>();
 
-    // 現在の表示状態(trueで表示)
-    private bool isVisible = true;
+    // 現在の表示状態(trueで表示)。最初は非表示
+    private bool isVisible = false;
 
     private GameObject CreatePrimitive(PrimitiveType type)
     {
@@ -96,6 +96,33 @@ public class ColliderVisualizer_Red : MonoBehaviour
                 kv.Value.SetActive(isVisible);
             }
         }
+
+        // 表示に切り替えた瞬間に位置・サイズを最新にする
+        if (isVisible) RefreshAll();
+    }
+
+    // 全プリミティブの位置・サイズをコライダーに合わせて更新する
+    void RefreshAll()
+    {
+        foreach (var kv in this.dict)
+        {
+            Collider collider = kv.Key;
+            GameObject primitive = kv.Value;
+            if (collider == null || primitive == null) continue;
+
+            if (collider is SphereCollider)
+            {
+                UpdatePrimitive(primitive, collider as SphereCollider);
+            }
+            else if (collider is BoxCollider)
+            {
+                UpdatePrimitive(primitive, collider as BoxCollider);
+            }
+            else
+            {
+                UpdatePrimitive(primitive, collider as CapsuleCollider);
+            }
+        }
     }
 
     void Update()
@@ -109,25 +136,6 @@ public class ColliderVisualizer_Red : MonoBehaviour
         // 非表示中は位置・サイズの更新をスキップ
         if (!isVisible) return;
 
-        foreach (var kv in this.dict)
-        {
-            Collider collider = kv.Key;
-            GameObject primitive = kv.Value;
-            if (collider != null)
-            {
-                if (collider is SphereCollider)
-                {
-                    UpdatePrimitive(primitive, collider as SphereCollider);
-                }
-                else if (collider is BoxCollider)
-                {
-                    UpdatePrimitive(primitive, collider as BoxCollider);
-                }
-                else
-                {
-                    UpdatePrimitive(primitive, collider as CapsuleCollider);
-                }
-            }
-        }
+        RefreshAll();
     }
 }

@@ -12,6 +12,12 @@ using UnityEngine.SceneManagement;
 /// ただし各キャラの selectableBy で「1Pだけ／2Pだけ」が選べるキャラを指定できる（既定は両方選択可）。
 /// 両者の選択が確定したら、演出→ディレイを挟んでインゲームシーンへ遷移する。
 ///
+/// 「ランダム枠」（CharacterEntry.isRandomSlot）：
+///   1P・2Pのどちらも、ランダム枠を決定するとルーレット演出が始まり、そのプレイヤーが選べるキャラの中から
+///   ランダムに決まって確定する（ランダム枠自身は抽選の対象外）。1Pと2Pは独立して動くので、
+///   片方がルーレット中でも、もう片方は通常どおり操作できる。
+///   どちらがランダム枠を選べるかは、その項目の selectableBy で決まる（Both なら両方）。
+///
 /// ・カーソル移動のコルーチンとSE再生パターンは MainMenuController.cs を踏襲。
 /// ・「条件成立→演出SE→WaitForSeconds→SceneManager.LoadScene」の流れは
 ///   旧SelectController(SelectController2.cs)のPlayCrackAndTransition()を踏襲。
@@ -67,6 +73,10 @@ public class CharacterSelectController : MonoBehaviour
 
         [Tooltip("このキャラを選べるプレイヤー。例: 「Player1」というキャラは Player1Only、「Player2」は Player2Only にすると、それぞれ1P・2Pだけが選べる")]
         public SelectablePlayer selectableBy = SelectablePlayer.Both;
+
+        [Header("ランダム枠")]
+        [Tooltip("ONにすると、この項目は「ランダム」枠になる。1P・2Pのどちらも、この枠を決定するとルーレットが始まり、そのプレイヤーが選べるキャラの中からランダムに決まる（ランダム枠自身は抽選の対象外）。どちらがこの枠を選べるかは Selectable By で決まる（Both なら両方）。")]
+        public bool isRandomSlot;
 
         [Tooltip("「同じキャラ」とみなすグループ名。同じ名前（空以外）を設定したキャラ同士は、1Pと2Pが別々に選んでも同キャラ扱いになる。例: 「Player1」と「Player2」の両方に \"Player\" と入れる。空なら通常どおり同じ項目を選んだ時だけ同キャラ")]
         public string sameCharacterGroup;
@@ -125,6 +135,7 @@ public class CharacterSelectController : MonoBehaviour
 
         [HideInInspector] public int currentIndex;   // characters配列内でのカーソル位置（グローバルインデックス）
         [HideInInspector] public bool decided;
+        [System.NonSerialized] public bool isRolling; // ランダム枠のルーレット演出中か（この間は入力を受け付けない）
 
         // キャラのインデックス → 生成済みドアッププレハブ。毎回Instantiate/Destroyせず、表示切り替えで再利用する
         [System.NonSerialized] public Dictionary<int, GameObject> portraitInstances;
@@ -138,6 +149,16 @@ public class CharacterSelectController : MonoBehaviour
     [SerializeField] PlayerSelector player1 = new PlayerSelector { parameterLabelColor = new Color(0.2f, 0.5f, 1f) };   // 1P: 青
     [SerializeField] PlayerSelector player2 = new PlayerSelector { parameterLabelColor = new Color(1f, 0.25f, 0.25f) };  // 2P: 赤
     [SerializeField] float cursorMoveSpeed = 12f;
+
+    [Header("ルーレット演出（ランダム枠を決定した時）")]
+    [Tooltip("ルーレットが回り続ける時間（秒）。")]
+    [SerializeField] float rouletteDuration = 2f;
+    [Tooltip("ルーレット開始直後の、カーソルが次のキャラへ移る間隔（秒）。小さいほど速い。")]
+    [SerializeField] float rouletteStartInterval = 0.05f;
+    [Tooltip("ルーレット終了間際の間隔（秒）。開始時の間隔からだんだんこの値へ遅くなっていく。")]
+    [SerializeField] float rouletteEndInterval = 0.25f;
+    [Tooltip("ルーレットでカーソルが動くたびに鳴らすSE。未設定なら Move SE を使う。")]
+    [SerializeField] AudioClip rouletteTickSE;
 
     [Header("パラメーター表示（五角形チャート）")]
     [Tooltip("パラメーター表示に使うチャートのプレハブ。プレハブの中に PentagonChart（と PentagonChartGraphic）が含まれていればよく、ルートに付いていても子に付いていてもOK。1Pと2Pそれぞれの Parameter Anchor の位置に、このプレハブから別々のチャートが生成される。中身（ラベル名・値・タイプ名）は、各キャラの Parameter Data で切り替わる")]
@@ -209,12 +230,14 @@ public class CharacterSelectController : MonoBehaviour
 
         if (player1 != null)
         {
+            player1.isRolling = false;
             player1.decided = false;
             SetReadyMarkActive(player1, false);
             SetCursorVisible(player1, true);
         }
         if (player2 != null)
         {
+            player2.isRolling = false;
             player2.decided = false;
             SetReadyMarkActive(player2, false);
             SetCursorVisible(player2, true);
@@ -326,6 +349,9 @@ public class CharacterSelectController : MonoBehaviour
 
     void HandlePlayer(PlayerSelector p, Vector2Int inputDir, bool decide, bool cancel, ref Coroutine routine, int playerNumber)
     {
+        // ルーレット演出中は、このプレイヤーの入力を受け付けない（もう片方のプレイヤーは通常どおり操作できる）
+        if (p.isRolling) return;
+
         if (p.decided)
         {
             // 決定後はキャンセル入力のみ受け付けて選び直しできるようにする
@@ -369,6 +395,14 @@ public class CharacterSelectController : MonoBehaviour
 
         if (decide)
         {
+            // 「ランダム枠」を決定した場合：ルーレットで実際のキャラを決めてから確定する
+            if (characters[p.currentIndex].isRandomSlot)
+            {
+                PlaySE(decideSE);
+                StartCoroutine(RouletteAndDecide(p, playerNumber));
+                return;
+            }
+
             p.decided = true;
             PlaceReadyMarkOnSelectedCharacter(p);
             SetReadyMarkActive(p, true);
@@ -788,6 +822,82 @@ public class CharacterSelectController : MonoBehaviour
     void StopBGM()
     {
         if (bgmSource != null && bgmSource.isPlaying) bgmSource.Stop();
+    }
+
+    // ---- ルーレット（ランダム枠） ----
+    // そのプレイヤーが選べるキャラの間をカーソルが次々に移動し、だんだん遅くなって、最後に抽選結果のキャラで止まって確定する。
+    // ランダム枠自身・selectableByで選べないキャラ・アンカー無しのキャラは抽選の対象外。
+    IEnumerator RouletteAndDecide(PlayerSelector p, int playerNumber)
+    {
+        p.isRolling = true;
+
+        var candidates = new List<int>();
+        for (int i = 0; i < characters.Length; i++)
+        {
+            if (CanSelect(i, playerNumber) && !characters[i].isRandomSlot && characters[i].anchor != null) candidates.Add(i);
+        }
+        if (candidates.Count == 0)
+        {
+            Debug.LogWarning($"[CharacterSelectController] {p.playerName} が選択できる（ランダム枠以外の）キャラクターがありません。characters の selectableBy / isRandomSlot を確認してください。", this);
+            int fallback = 0;
+            for (int i = 0; i < characters.Length; i++)
+            {
+                if (!characters[i].isRandomSlot) { fallback = i; break; }
+            }
+            candidates.Add(fallback);
+        }
+
+        // 最終的に選ばれるキャラは、最初に抽選しておく
+        int finalIndex = candidates[Random.Range(0, candidates.Count)];
+
+        // 動いている途中のカーソル移動があれば止める
+        if (playerNumber == 1)
+        {
+            if (p1CursorRoutine != null) { StopCoroutine(p1CursorRoutine); p1CursorRoutine = null; }
+        }
+        else
+        {
+            if (p2CursorRoutine != null) { StopCoroutine(p2CursorRoutine); p2CursorRoutine = null; }
+        }
+
+        float elapsed = 0f;
+        int step = Random.Range(0, candidates.Count);
+        while (elapsed < rouletteDuration)
+        {
+            ShowRouletteCandidate(p, playerNumber, candidates[step % candidates.Count]);
+            step++;
+
+            // 時間が経つほど間隔を伸ばして、だんだん減速していく
+            float t = rouletteDuration > 0f ? Mathf.Clamp01(elapsed / rouletteDuration) : 1f;
+            float wait = Mathf.Max(0.01f, Mathf.Lerp(rouletteStartInterval, rouletteEndInterval, t * t));
+            yield return new WaitForSeconds(wait);
+            elapsed += wait;
+        }
+
+        // 抽選結果のキャラで止めて、そのまま確定する
+        ShowRouletteCandidate(p, playerNumber, finalIndex);
+
+        p.decided = true;
+        PlaceReadyMarkOnSelectedCharacter(p);
+        SetReadyMarkActive(p, true);
+        SetCursorVisible(p, false);
+        PlaySE(decideSE);
+
+        p.isRolling = false;
+    }
+
+    // ルーレット中、カーソルを指定キャラへ瞬間移動させて、ドアップ等の表示も切り替える
+    void ShowRouletteCandidate(PlayerSelector p, int playerNumber, int index)
+    {
+        p.currentIndex = index;
+
+        if (p.cursor != null && characters[index].anchor != null)
+        {
+            p.cursor.position = characters[index].anchor.position;
+        }
+
+        PlaySE(rouletteTickSE != null ? rouletteTickSE : moveSE);
+        UpdateSelectionDisplay(p, playerNumber);
     }
 
     IEnumerator MoveCursorSmooth(RectTransform cursor, Vector3 target)

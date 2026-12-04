@@ -10,12 +10,23 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class MainMenuController : MonoBehaviour
 {
+    public enum MenuAction
+    {
+        LoadScene,  // scene に指定したシーンへ遷移
+        Quit,       // 終了確認ポップアップを開く
+    }
+
     [System.Serializable]
     public class MenuItem
     {
         public string label;          // 例：「① 漢たちの生き様（ストーリーモード）」
         public RectTransform anchor;  // アイコンの位置（未使用でも将来のために保持）
-        public string sceneToLoad;    // 遷移先シーン名。終了項目は "QUIT" にする
+
+        [Tooltip("決定時の動作。終了項目は Quit にする")]
+        public MenuAction action = MenuAction.LoadScene;
+
+        [Tooltip("action が LoadScene の時の遷移先。シーンファイルをドラッグ&ドロップする（Build Settingsへの登録が必要）")]
+        public SceneReference scene;
 
         [Tooltip("選択中に光らせる、アイコンの外側に重ねて配置したアウトライン用オブジェクト（Imageなど）")]
         public GameObject glowOutline;
@@ -46,8 +57,8 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] QuitConfirmPopup quitPopup;
 
     [Header("戻る（Bボタン／Esc）")]
-    [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン名。")]
-    [SerializeField] string backSceneFallback = "";
+    [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン。")]
+    [SerializeField] SceneReference backSceneFallback;
 
     int currentIndex;
     bool inputLocked;
@@ -56,8 +67,6 @@ public class MainMenuController : MonoBehaviour
     void OnEnable()
     {
         // シーンに戻ってきた／再アクティブ化されたときに必ず入力ロックを解除する。
-        // これが無いと、一度決定した後に元のオブジェクトが再利用された場合、
-        // 二度と入力を受け付けなくなる不具合の原因になっていた。
         inputLocked = false;
     }
 
@@ -67,7 +76,6 @@ public class MainMenuController : MonoBehaviour
         ApplyVolumes();
         if (bgm != null && !bgm.isPlaying) bgm.Play();
 
-        // items が未設定の場合に例外で Update が止まらないよう防御。
         if (items == null || items.Length == 0)
         {
             Debug.LogWarning("[MainMenuController] items が設定されていません。", this);
@@ -78,35 +86,23 @@ public class MainMenuController : MonoBehaviour
         SetSelectedGlow(currentIndex);
     }
 
-    /// <summary>
-    /// インスペクターの音量設定をAudioSourceに反映する。
-    /// </summary>
     void ApplyVolumes()
     {
         if (bgm != null) bgm.volume = bgmVolume;
         if (se != null) se.volume = seVolume;
     }
 
-    /// <summary>
-    /// インスペクターのスライダーを動かしたとき（再生中も含む）に即反映する。
-    /// </summary>
     void OnValidate()
     {
         ApplyVolumes();
     }
 
-    /// <summary>
-    /// 設定画面のSliderなど（OnValueChanged）から呼べるBGM音量変更用。
-    /// </summary>
     public void SetBgmVolume(float value)
     {
         bgmVolume = Mathf.Clamp01(value);
         if (bgm != null) bgm.volume = bgmVolume;
     }
 
-    /// <summary>
-    /// 設定画面のSliderなどから呼べるSE音量変更用。
-    /// </summary>
     public void SetSeVolume(float value)
     {
         seVolume = Mathf.Clamp01(value);
@@ -162,7 +158,10 @@ public class MainMenuController : MonoBehaviour
     // 一個前のシーンへ戻る。記録が無ければbackSceneFallbackを使う。
     void GoBack()
     {
-        string target = !string.IsNullOrEmpty(SceneHistory.PreviousSceneName) ? SceneHistory.PreviousSceneName : backSceneFallback;
+        string target = !string.IsNullOrEmpty(SceneHistory.PreviousScenePath)
+            ? SceneHistory.PreviousScenePath
+            : backSceneFallback?.ScenePath;
+
         if (string.IsNullOrEmpty(target))
         {
             Debug.LogWarning("[MainMenuController] 戻り先のシーンがありません（一個前のシーンが未記録で、backSceneFallbackも未設定です）。", this);
@@ -190,24 +189,13 @@ public class MainMenuController : MonoBehaviour
         SetSelectedGlow(currentIndex);
     }
 
-    /// <summary>
-    /// 選択中の項目だけアウトラインを表示し、明滅させる。他は非表示にする。
-    /// </summary>
     void SetSelectedGlow(int selectedIndex)
     {
         for (int i = 0; i < items.Length; i++)
         {
             var glow = items[i].glowOutline;
             if (glow == null) continue;
-
-            if (i == selectedIndex)
-            {
-                glow.SetActive(true);
-            }
-            else
-            {
-                glow.SetActive(false);
-            }
+            glow.SetActive(i == selectedIndex);
         }
 
         if (glowPulseRoutine != null) StopCoroutine(glowPulseRoutine);
@@ -219,10 +207,6 @@ public class MainMenuController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// CanvasGroupのalphaを使って、選択中アイコンの光をゆっくり明滅させる。
-    /// glowOutlineにCanvasGroupが無ければ自動で追加する。
-    /// </summary>
     IEnumerator GlowPulse(GameObject glowObject)
     {
         var canvasGroup = glowObject.GetComponent<CanvasGroup>();
@@ -233,7 +217,6 @@ public class MainMenuController : MonoBehaviour
 
         while (true)
         {
-            // 0〜1を往復するサイン波でalphaをmin〜maxの範囲に収める。
             float t = (Mathf.Sin(Time.time * glowPulseSpeed) + 1f) * 0.5f;
             canvasGroup.alpha = Mathf.Lerp(glowMinAlpha, glowMaxAlpha, t);
             yield return null;
@@ -242,34 +225,39 @@ public class MainMenuController : MonoBehaviour
 
     void Decide()
     {
-        idleShowcase?.NotifyInput();
-        if (se != null && decideSE != null) se.PlayOneShot(decideSE);
-
         var item = items[currentIndex];
 
         // ⑥ 漢の散り際（ゲーム終了）は専用の煽りポップアップを出す
-        if (item.sceneToLoad == "QUIT")
+        if (item.action == MenuAction.Quit)
         {
+            idleShowcase?.NotifyInput();
+            if (se != null && decideSE != null) se.PlayOneShot(decideSE);
             quitPopup?.Open();
             return;
         }
 
-        if (!string.IsNullOrEmpty(item.sceneToLoad))
+        // シーン未設定の項目では、決定音もロックもせずに警告だけ出す。
+        if (item.scene == null || !item.scene.IsValid)
         {
-            inputLocked = true;
-            // PlayOneShot直後にLoadSceneすると、SEが鳴り切る前にAudioSourceごと
-            // 破棄されて音が切れてしまうため、SEの再生時間だけ待ってから遷移する。
-            StartCoroutine(LoadSceneAfterDecideSE(item.sceneToLoad));
+            Debug.LogWarning($"[MainMenuController] 「{item.label}」の遷移先シーンが設定されていません。", this);
+            return;
         }
+
+        idleShowcase?.NotifyInput();
+        if (se != null && decideSE != null) se.PlayOneShot(decideSE);
+
+        inputLocked = true;
+        // PlayOneShot直後にLoadSceneすると音が切れるため、SEの再生時間だけ待ってから遷移する。
+        StartCoroutine(LoadSceneAfterDecideSE(item.scene.ScenePath));
     }
 
-    IEnumerator LoadSceneAfterDecideSE(string sceneName)
+    IEnumerator LoadSceneAfterDecideSE(string scenePath)
     {
         float wait = (se != null && decideSE != null) ? decideSE.length : 0f;
         if (wait > 0f)
         {
             yield return new WaitForSeconds(wait);
         }
-        SceneManager.LoadScene(sceneName);
+        SceneManager.LoadScene(scenePath);
     }
 }

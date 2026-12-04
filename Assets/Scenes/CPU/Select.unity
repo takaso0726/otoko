@@ -131,7 +131,7 @@ GameObject:
   - component: {fileID: 60796811}
   - component: {fileID: 60796810}
   m_Layer: 5
-  m_Name: READY_RB
+  m_Name: READY_BG
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -176,7 +176,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 80b6bf7d813ef15449f0cdc8c032475b, type: 3}
+  m_Sprite: {fileID: 21300000, guid: cbeb5af27be449e45b77bda4ab7961d0, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1079,7 +1079,7 @@ GameObject:
   m_Component:
   - component: {fileID: 581759978}
   m_Layer: 5
-  m_Name: P_paraPos (1)
+  m_Name: CPU_paraPos
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1357,7 +1357,7 @@ GameObject:
   - component: {fileID: 802211631}
   - component: {fileID: 802211630}
   m_Layer: 5
-  m_Name: Test
+  m_Name: RANDOM
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1402,7 +1402,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 657cd9c5544d52642a49b12815d698a8, type: 3}
+  m_Sprite: {fileID: 21300000, guid: e88c173a9e59eba46bd32dadbd5805f0, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1542,7 +1542,7 @@ GameObject:
   - component: {fileID: 991903146}
   - component: {fileID: 991903145}
   m_Layer: 5
-  m_Name: CharaName_2P
+  m_Name: CharaName_CPU
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1692,7 +1692,7 @@ GameObject:
   - component: {fileID: 1084280245}
   - component: {fileID: 1084280244}
   m_Layer: 5
-  m_Name: READY
+  m_Name: READY_G
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1737,7 +1737,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 7d867e379b28d174c92607a670a31f91, type: 3}
+  m_Sprite: {fileID: 21300000, guid: fbe06da28ccd0bd45ab6fa51a209da03, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1933,119 +1933,146 @@ MonoBehaviour:
   m_GameObject: {fileID: 1164334457}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b153860827cc31c41ab30d6f2c8cf1a0, type: 3}
+  m_Script: {fileID: 11500000, guid: 52cc81bf667108c49ba47572fc371484, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CharacterSelectController
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterSelectCPUController
   characters:
-  - characterName: Player1
+  - characterName: P1
     anchor: {fileID: 1047786491}
     selectableBy: 1
-    sameCharacterGroup: KAKASHI
+    isRandomSlot: 0
+    sameCharacterGroup: Player
     portraitPrefab: {fileID: 6758519040437653269, guid: 9b94bbaf73fe5aa45982a36823d7fd4a, type: 3}
-    portraitOffsetP1: {x: 0, y: 0, z: 0}
+    portraitOffsetP1: {x: 0, y: -0.5, z: 1}
     portraitOffsetP2: {x: 0, y: 0, z: 0}
     portraitRotationP1: {x: 0, y: 0, z: 0}
     portraitRotationP2: {x: 0, y: 0, z: 0}
-    portraitScaleMultiplier: 1
+    portraitScaleMultiplier: 3
     nameImage: {fileID: 21300000, guid: 6d94763c859627644bbdfd0c515465d1, type: 3}
     parameterData: {fileID: 11400000, guid: 4c60687029eb96c45bd3070305d80c2f, type: 2}
-  - characterName: Player2
+  - characterName: P2
     anchor: {fileID: 1047786491}
     selectableBy: 2
-    sameCharacterGroup: KAKASHI
+    isRandomSlot: 0
+    sameCharacterGroup: Player
     portraitPrefab: {fileID: 5939530159737485577, guid: f254ac76668bacc4aaea9cf843b98b83, type: 3}
+    portraitOffsetP1: {x: 0, y: 0, z: 0}
+    portraitOffsetP2: {x: 0, y: -0.08, z: -1}
+    portraitRotationP1: {x: 0, y: 0, z: 0}
+    portraitRotationP2: {x: 0, y: 0, z: 0}
+    portraitScaleMultiplier: 3
+    nameImage: {fileID: 21300000, guid: 6d94763c859627644bbdfd0c515465d1, type: 3}
+    parameterData: {fileID: 11400000, guid: 4c60687029eb96c45bd3070305d80c2f, type: 2}
+  - characterName: Yangky
+    anchor: {fileID: 1826866024}
+    selectableBy: 0
+    isRandomSlot: 0
+    sameCharacterGroup: 
+    portraitPrefab: {fileID: 258853966309222975, guid: 06beea89711721e4ea122da4919f4ebd, type: 3}
+    portraitOffsetP1: {x: 0, y: -0.2, z: 1}
+    portraitOffsetP2: {x: 0, y: -0.2, z: -1}
+    portraitRotationP1: {x: 0, y: 0, z: 0}
+    portraitRotationP2: {x: 0, y: 180, z: 0}
+    portraitScaleMultiplier: 3
+    nameImage: {fileID: 21300000, guid: 6c11f61f6fa31294b97445ad79a53490, type: 3}
+    parameterData: {fileID: 11400000, guid: 363d1007fceb7f7478e0816eada9a78f, type: 2}
+  - characterName: Macho
+    anchor: {fileID: 232355151}
+    selectableBy: 0
+    isRandomSlot: 0
+    sameCharacterGroup: 
+    portraitPrefab: {fileID: 6870951646501443446, guid: 26c55390911ad364a918b7390fb19298, type: 3}
+    portraitOffsetP1: {x: 0, y: -0.7, z: 1}
+    portraitOffsetP2: {x: 0, y: -0.7, z: -1}
+    portraitRotationP1: {x: 0, y: 0, z: 0}
+    portraitRotationP2: {x: 0, y: 180, z: 0}
+    portraitScaleMultiplier: 3
+    nameImage: {fileID: 21300000, guid: 8e43d1fdcd29fd341a9e85b774cd56bb, type: 3}
+    parameterData: {fileID: 11400000, guid: 0d30f9b633fc250439c3c429f459df91, type: 2}
+  - characterName: Rikishi
+    anchor: {fileID: 1415990960}
+    selectableBy: 0
+    isRandomSlot: 0
+    sameCharacterGroup: 
+    portraitPrefab: {fileID: 7402421456741996747, guid: b7ba5537637fa5d44b05ddc05479c235, type: 3}
+    portraitOffsetP1: {x: 0, y: -1.2, z: 0}
+    portraitOffsetP2: {x: 0, y: -1.2, z: 0}
+    portraitRotationP1: {x: 0, y: 0, z: 0}
+    portraitRotationP2: {x: 0, y: 180, z: 0}
+    portraitScaleMultiplier: 3
+    nameImage: {fileID: 21300000, guid: 02513bc158fbeae4e9fddbf2b2b05cab, type: 3}
+    parameterData: {fileID: 11400000, guid: aa299dcc7cb05544ca773873f74b4bcb, type: 2}
+  - characterName: RANDOM
+    anchor: {fileID: 802211629}
+    selectableBy: 0
+    isRandomSlot: 1
+    sameCharacterGroup: 
+    portraitPrefab: {fileID: 802211628}
     portraitOffsetP1: {x: 0, y: 0, z: 0}
     portraitOffsetP2: {x: 0, y: 0, z: 0}
     portraitRotationP1: {x: 0, y: 0, z: 0}
     portraitRotationP2: {x: 0, y: 0, z: 0}
-    portraitScaleMultiplier: 1
-    nameImage: {fileID: 21300000, guid: 6d94763c859627644bbdfd0c515465d1, type: 3}
-    parameterData: {fileID: 11400000, guid: 4c60687029eb96c45bd3070305d80c2f, type: 2}
-  - characterName: YANGKY
-    anchor: {fileID: 1826866024}
-    selectableBy: 0
-    sameCharacterGroup: 
-    portraitPrefab: {fileID: 258853966309222975, guid: 06beea89711721e4ea122da4919f4ebd, type: 3}
-    portraitOffsetP1: {x: -0.8, y: -0.7, z: 0.3}
-    portraitOffsetP2: {x: -0.8, y: -0.7, z: -0.3}
-    portraitRotationP1: {x: 0, y: -30, z: 0}
-    portraitRotationP2: {x: 0, y: 140, z: 0}
-    portraitScaleMultiplier: 1
-    nameImage: {fileID: 21300000, guid: 6c11f61f6fa31294b97445ad79a53490, type: 3}
-    parameterData: {fileID: 11400000, guid: 363d1007fceb7f7478e0816eada9a78f, type: 2}
-  - characterName: MACHO
-    anchor: {fileID: 232355151}
-    selectableBy: 0
-    sameCharacterGroup: 
-    portraitPrefab: {fileID: 6870951646501443446, guid: 26c55390911ad364a918b7390fb19298, type: 3}
-    portraitOffsetP1: {x: 0, y: -1, z: 0}
-    portraitOffsetP2: {x: 0, y: -1, z: 0}
-    portraitRotationP1: {x: 0, y: -20, z: 0}
-    portraitRotationP2: {x: 0, y: -190, z: 0}
-    portraitScaleMultiplier: 1
-    nameImage: {fileID: 21300000, guid: 8e43d1fdcd29fd341a9e85b774cd56bb, type: 3}
-    parameterData: {fileID: 11400000, guid: 0d30f9b633fc250439c3c429f459df91, type: 2}
-  - characterName: RIKISHI
-    anchor: {fileID: 1415990960}
-    selectableBy: 0
-    sameCharacterGroup: 
-    portraitPrefab: {fileID: 7402421456741996747, guid: b7ba5537637fa5d44b05ddc05479c235, type: 3}
-    portraitOffsetP1: {x: 0, y: -1.15, z: 0}
-    portraitOffsetP2: {x: 0, y: -1.15, z: 0}
-    portraitRotationP1: {x: 0, y: 55, z: 0}
-    portraitRotationP2: {x: 0, y: 180, z: 0}
-    portraitScaleMultiplier: 1
-    nameImage: {fileID: 21300000, guid: 02513bc158fbeae4e9fddbf2b2b05cab, type: 3}
-    parameterData: {fileID: 11400000, guid: aa299dcc7cb05544ca773873f74b4bcb, type: 2}
+    portraitScaleMultiplier: 3
+    nameImage: {fileID: 0}
+    parameterData: {fileID: 0}
   player1:
-    playerName: Player1
+    playerName: 1P
     cursor: {fileID: 252591384}
     readyMark: {fileID: 712184760}
     readyMarkOffset: {x: 0, y: 0}
     portraitRoot: {fileID: 265861307}
     portraitOffset: {x: 0, y: 0, z: 0}
-    portraitScale: 3
+    portraitScale: 1
     portraitRotation: {x: 0, y: 0, z: 0}
     nameImageObject: {fileID: 390385818}
     startIndex: 0
     parameterAnchor: {fileID: 882207016}
     parameterLabelColor: {r: 0.2, g: 0.5, b: 1, a: 1}
-    currentIndex: 0
+    currentIndex: 5
     decided: 0
-  player2:
-    playerName: Player2
+  cpu:
+    playerName: CPU
     cursor: {fileID: 1431035804}
     readyMark: {fileID: 1084280242}
     readyMarkOffset: {x: 0, y: 0}
     portraitRoot: {fileID: 2098070419}
     portraitOffset: {x: 0, y: 0, z: 0}
-    portraitScale: 3
+    portraitScale: 1
     portraitRotation: {x: 0, y: 0, z: 0}
     nameImageObject: {fileID: 991903145}
     startIndex: 0
     parameterAnchor: {fileID: 581759978}
-    parameterLabelColor: {r: 1, g: 0.25, b: 0.25, a: 1}
-    currentIndex: 0
+    parameterLabelColor: {r: 0.3584906, g: 0.3584906, b: 0.3584906, a: 1}
+    currentIndex: 1
     decided: 0
   cursorMoveSpeed: 12
+  cpuPickMode: 1
+  cpuDifficulty: 1
+  showCpuPreviewBeforePick: 1
+  writeLegacyResult: 1
+  cpuRouletteDuration: 2
+  cpuRouletteStartInterval: 0.05
+  cpuRouletteEndInterval: 0.25
+  cpuRouletteEndPause: 0.6
+  rouletteTickSE: {fileID: 0}
   parameterChartPrefab: {fileID: 1707977359}
-  parameterDebugLog: 0
+  parameterDebugLog: 1
   sameCharacterReadyMark: {fileID: 60796808}
   sameCharacterReadyMarkOffset: {x: 0, y: 0}
   se: {fileID: 1841750655}
-  moveSE: {fileID: 8300000, guid: 2fc70cfe42e586e4680986a24fdbabd2, type: 3}
-  decideSE: {fileID: 8300000, guid: 43301a7900b4a194185c4ebf8caac99b, type: 3}
-  bothReadySE: {fileID: 8300000, guid: d2398eb2952b80e43958f313530e2286, type: 3}
+  moveSE: {fileID: 0}
+  decideSE: {fileID: 0}
+  bothReadySE: {fileID: 0}
   bgmSource: {fileID: 98101317}
   bgmClip: {fileID: 0}
-  bgmVolume: 0.1
+  bgmVolume: 1
   playBgmOnEnable: 1
   stopBgmOnTransition: 0
-  nextSceneName: StageSelect
-  transitionDelay: 1
+  nextSceneName: StageSelectCPU
+  transitionDelay: 0.7
   backSceneName: MainMenu
   backTransitionDelay: 0.2
-  backSE: {fileID: 8300000, guid: 2fc70cfe42e586e4680986a24fdbabd2, type: 3}
+  backSE: {fileID: 0}
 --- !u!1 &1373557350
 GameObject:
   m_ObjectHideFlags: 0
@@ -2260,7 +2287,7 @@ GameObject:
   - component: {fileID: 1431035806}
   - component: {fileID: 1431035805}
   m_Layer: 5
-  m_Name: Cursor_R
+  m_Name: Cursor_G
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2305,7 +2332,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: cb13ef1a2991af9458e0241afe9e9551, type: 3}
+  m_Sprite: {fileID: 21300000, guid: f7771241e4135554596e0c1ea3ff8bdb, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3341,7 +3368,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2098070419}
   m_Layer: 0
-  m_Name: P_UpPos (1)
+  m_Name: CPU_UpPos
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

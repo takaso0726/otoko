@@ -9,9 +9,13 @@ using UnityEngine.SceneManagement;
 /// キャラクターセレクト画面の制御（CPU戦用：1P vs CPU）。
 ///
 /// ・操作するのは1Pだけ（キーボード、または接続中のどのゲームパッドでもOK）。
-/// ・1Pがキャラを決定した後、CPUのキャラを決める。決め方は Cpu Pick Mode で選べる。
-///     Random        : ルーレット演出のあと、CPUが選べるキャラの中からランダムに決まる。
+/// ・1Pがキャラを決定した後、CPUのキャラを決める。決め方は Cpu Pick Mode で選べる（既定は PlayerChooses）。
 ///     PlayerChooses : 1Pが続けてCPU側のキャラも自分で選ぶ（Bボタンで1P側の選び直しに戻れる）。
+/// ・「ランダム枠」（CharacterEntry.isRandomSlot）は1P側・CPU側のどちらでも使える。
+///   ランダム枠を決定すると、ルーレット演出のあと、そのプレイヤー（1P／CPU）が選べるキャラの中から
+///   ランダムに決まる（ランダム枠自身は抽選の対象外）。
+///   どちら側がランダム枠を選べるかは、その項目の selectableBy で決まる（Both なら両方）。
+///     Random        : 1P決定後、常にルーレット演出でランダムに決まる（CPUのキャラは選べない）。
 /// ・各キャラの selectableBy で「1Pだけ／CPUだけ」が選べるキャラを指定できる
 ///   （Player1Only = 1Pだけ、Player2Only = CPUだけ。既定は両方選択可）。
 /// ・両方の選択が確定したら、演出→ディレイを挟んで次のシーンへ遷移する。
@@ -48,7 +52,7 @@ public class CharacterSelectCPUController : MonoBehaviour
     {
         PickPlayer,   // 1Pがキャラを選んでいる
         PickCpu,      // （PlayerChoosesのみ）1PがCPUのキャラを選んでいる
-        CpuRoulette   // （Randomのみ）CPUのキャラのルーレット演出中
+        Roulette      // ルーレット演出中（1Pのランダム枠、CPUのランダム枠／Randomモード）
     }
 
     [System.Serializable]
@@ -59,6 +63,10 @@ public class CharacterSelectCPUController : MonoBehaviour
 
         [Tooltip("このキャラを選べるプレイヤー。例: 「Player1」というキャラは Player1Only、「Player2」は Player2Only にすると、それぞれ1P・2Pだけが選べる")]
         public SelectablePlayer selectableBy = SelectablePlayer.Both;
+
+        [Header("ランダム枠")]
+        [Tooltip("ONにすると、この項目は「ランダム」枠になる。1P側・CPU側のどちらでも、この枠を決定するとルーレットが始まり、そのプレイヤーが選べるキャラの中からランダムに決まる（ランダム枠自身は抽選の対象外）。どちら側がこの枠を選べるかは Selectable By で決まる（Both なら両方）。")]
+        public bool isRandomSlot;
 
         [Tooltip("「同じキャラ」とみなすグループ名。同じ名前（空以外）を設定したキャラ同士は、1Pと2Pが別々に選んでも同キャラ扱いになる。例: 「Player1」と「Player2」の両方に \"Player\" と入れる。空なら通常どおり同じ項目を選んだ時だけ同キャラ")]
         public string sameCharacterGroup;
@@ -134,8 +142,8 @@ public class CharacterSelectCPUController : MonoBehaviour
     [SerializeField] float cursorMoveSpeed = 12f;
 
     [Header("CPU設定")]
-    [Tooltip("CPUのキャラの決め方。Random=ルーレット演出で自動決定／PlayerChooses=1Pが自分で選ぶ。")]
-    [SerializeField] CpuPickMode cpuPickMode = CpuPickMode.Random;
+    [Tooltip("CPUのキャラの決め方。PlayerChooses=1Pが自分で選ぶ（「ランダム枠」を選ぶとルーレットで決まる）／Random=常にルーレット演出で自動決定。")]
+    [SerializeField] CpuPickMode cpuPickMode = CpuPickMode.PlayerChooses;
     [Tooltip("CPUの強さ。CpuBattleSession.Difficulty に保存されるので、インゲーム側のCPUのAIがこの値を読んで強さを変える。")]
     [SerializeField] CpuBattleSession.CpuDifficulty cpuDifficulty = CpuBattleSession.CpuDifficulty.Normal;
     [Tooltip("ONにすると、CPUのキャラが決まる前から、CPU側のドアップ・名前・パラメーターに初期位置のキャラを表示しておく。OFFなら、決まるまでCPU側の表示は空になる（相手が分からない演出）。")]
@@ -143,7 +151,7 @@ public class CharacterSelectCPUController : MonoBehaviour
     [Tooltip("ONにすると、選択結果を従来の CharacterSelectController.CharacterSelectionResult にも書き込む（1P=プレイヤー、2P=CPU）。既存のインゲーム側がそちらを読んでいる場合はONのままにする。")]
     [SerializeField] bool writeLegacyResult = true;
 
-    [Header("CPUルーレット演出（Cpu Pick Mode = Random の時）")]
+    [Header("ルーレット演出（ランダム枠を決定した時／CPUが Random モードの時）")]
     [Tooltip("ルーレットが回り続ける時間（秒）。")]
     [SerializeField] float cpuRouletteDuration = 2f;
     [Tooltip("ルーレット開始直後の、カーソルが次のキャラへ移る間隔（秒）。小さいほど速い。")]
@@ -336,7 +344,7 @@ public class CharacterSelectCPUController : MonoBehaviour
     {
         if (isTransitioning) return;
         if (characters == null || characters.Length == 0) return;
-        if (phase == Phase.CpuRoulette) return; // ルーレット演出中は入力を受け付けない
+        if (phase == Phase.Roulette) return; // ルーレット演出中は入力を受け付けない
 
         Vector2Int dir = ReadDirection();
         bool decide = ReadDecide();
@@ -368,12 +376,26 @@ public class CharacterSelectCPUController : MonoBehaviour
 
     void DecidePlayer()
     {
+        // 「ランダム枠」を決定した場合：ルーレットで実際のキャラを決めてから先へ進む
+        if (characters[player1.currentIndex].isRandomSlot)
+        {
+            PlaySE(decideSE);
+            StartCoroutine(PlayerRouletteAndContinue());
+            return;
+        }
+
         player1.decided = true;
         PlaceReadyMarkOnSelectedCharacter(player1);
         SetReadyMarkActive(player1, true);
         SetCursorVisible(player1, false);
         PlaySE(decideSE);
 
+        ProceedAfterPlayerDecided();
+    }
+
+    // 1Pのキャラが確定した後の流れ：CPUのキャラ決め（ルーレット or 1Pが選ぶ）へ進む
+    void ProceedAfterPlayerDecided()
+    {
         if (cpuPickMode == CpuPickMode.Random)
         {
             // CPUのキャラはルーレットで自動決定 → そのまま遷移まで進む
@@ -432,6 +454,14 @@ public class CharacterSelectCPUController : MonoBehaviour
 
     void DecideCpu()
     {
+        // 「ランダム枠」を決定した場合：ルーレットで実際のキャラを決める
+        if (characters[cpu.currentIndex].isRandomSlot)
+        {
+            PlaySE(decideSE);
+            StartCoroutine(CpuRouletteAndTransition());
+            return;
+        }
+
         cpu.decided = true;
         PlaceReadyMarkOnSelectedCharacter(cpu);
         SetCursorVisible(cpu, false);
@@ -464,35 +494,49 @@ public class CharacterSelectCPUController : MonoBehaviour
         UpdateSelectionDisplay(p, playerNumber);
     }
 
-    // ---- CPUのキャラ選択（Random：ルーレット） ----
-    // CPUが選べるキャラの間をカーソルが次々に移動し、だんだん遅くなって、最後に抽選結果のキャラで止まる。
-    IEnumerator CpuRouletteAndTransition()
+    // ---- ルーレット（1P・CPU共通） ----
+    // そのプレイヤーが選べるキャラの間をカーソルが次々に移動し、だんだん遅くなって、最後に抽選結果のキャラで止まる。
+    // 抽選結果は p.currentIndex に入る（ランダム枠自身は抽選の対象外）。
+    IEnumerator RunRoulette(PlayerSelector p, int playerNumber)
     {
-        phase = Phase.CpuRoulette;
+        phase = Phase.Roulette;
 
-        // CPUが選べるキャラ（selectableByで除外されたキャラ・アンカー無しのキャラは対象外）
+        // そのプレイヤーが選べるキャラ（selectableByで除外されたキャラ・アンカー無しのキャラ・ランダム枠は対象外）
         var candidates = new List<int>();
         for (int i = 0; i < characters.Length; i++)
         {
-            if (CanSelect(i, 2) && characters[i].anchor != null) candidates.Add(i);
+            if (CanSelect(i, playerNumber) && !characters[i].isRandomSlot && characters[i].anchor != null) candidates.Add(i);
         }
         if (candidates.Count == 0)
         {
-            Debug.LogWarning("[CharacterSelectCPUController] CPUが選択できるキャラクターがありません。characters の selectableBy を確認してください。", this);
-            candidates.Add(Mathf.Clamp(cpu.currentIndex, 0, characters.Length - 1));
+            Debug.LogWarning($"[CharacterSelectCPUController] {p.playerName} が選択できる（ランダム枠以外の）キャラクターがありません。characters の selectableBy / isRandomSlot を確認してください。", this);
+            int fallback = 0;
+            for (int i = 0; i < characters.Length; i++)
+            {
+                if (!characters[i].isRandomSlot) { fallback = i; break; }
+            }
+            candidates.Add(fallback);
         }
 
         // 最終的に選ばれるキャラは、最初に抽選しておく
         int finalIndex = candidates[Random.Range(0, candidates.Count)];
 
-        if (cpuCursorRoutine != null) { StopCoroutine(cpuCursorRoutine); cpuCursorRoutine = null; }
-        SetCursorVisible(cpu, true);
+        // 動いている途中のカーソル移動があれば止める
+        if (playerNumber == 1)
+        {
+            if (p1CursorRoutine != null) { StopCoroutine(p1CursorRoutine); p1CursorRoutine = null; }
+        }
+        else
+        {
+            if (cpuCursorRoutine != null) { StopCoroutine(cpuCursorRoutine); cpuCursorRoutine = null; }
+        }
+        SetCursorVisible(p, true);
 
         float elapsed = 0f;
         int step = Random.Range(0, candidates.Count);
         while (elapsed < cpuRouletteDuration)
         {
-            ShowCpuCandidate(candidates[step % candidates.Count]);
+            ShowRouletteCandidate(p, playerNumber, candidates[step % candidates.Count]);
             step++;
 
             // 時間が経つほど間隔を伸ばして、だんだん減速していく
@@ -503,7 +547,37 @@ public class CharacterSelectCPUController : MonoBehaviour
         }
 
         // 抽選結果のキャラで止める
-        ShowCpuCandidate(finalIndex);
+        ShowRouletteCandidate(p, playerNumber, finalIndex);
+    }
+
+    // 1Pがランダム枠を決定した時：ルーレットで1Pのキャラを決めて確定し、CPUのキャラ決めへ進む
+    IEnumerator PlayerRouletteAndContinue()
+    {
+        yield return RunRoulette(player1, 1);
+
+        player1.decided = true;
+        PlaceReadyMarkOnSelectedCharacter(player1);
+        SetCursorVisible(player1, false);
+        PlaySE(decideSE);
+        RefreshReadyMarks();
+
+        if (cpuRouletteEndPause > 0f) yield return new WaitForSeconds(cpuRouletteEndPause);
+
+        if (cpuPickMode == CpuPickMode.Random)
+        {
+            // そのままCPUのルーレットへ（演出が終われば遷移まで進む）
+            yield return CpuRouletteAndTransition();
+        }
+        else
+        {
+            EnterCpuPickPhase();
+        }
+    }
+
+    // CPUのキャラをルーレットで決めて確定し、遷移まで進む
+    IEnumerator CpuRouletteAndTransition()
+    {
+        yield return RunRoulette(cpu, 2);
 
         cpu.decided = true;
         PlaceReadyMarkOnSelectedCharacter(cpu);
@@ -516,18 +590,18 @@ public class CharacterSelectCPUController : MonoBehaviour
         yield return BothReadyAndTransition();
     }
 
-    // ルーレット中、CPUのカーソルを指定キャラへ瞬間移動させて、ドアップ等の表示も切り替える
-    void ShowCpuCandidate(int index)
+    // ルーレット中、カーソルを指定キャラへ瞬間移動させて、ドアップ等の表示も切り替える
+    void ShowRouletteCandidate(PlayerSelector p, int playerNumber, int index)
     {
-        cpu.currentIndex = index;
+        p.currentIndex = index;
 
-        if (cpu.cursor != null && characters[index].anchor != null)
+        if (p.cursor != null && characters[index].anchor != null)
         {
-            cpu.cursor.position = characters[index].anchor.position;
+            p.cursor.position = characters[index].anchor.position;
         }
 
         PlaySE(rouletteTickSE != null ? rouletteTickSE : moveSE);
-        UpdateSelectionDisplay(cpu, 2);
+        UpdateSelectionDisplay(p, playerNumber);
     }
 
     // そのプレイヤー側の ドアップ・名前・パラメーター の表示を全て隠す（CPUのキャラが決まるまでの「???」状態用）
