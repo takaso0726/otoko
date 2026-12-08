@@ -2507,7 +2507,7 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
   - {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
-  debugPlayer1Character: 0
+  debugPlayer1Character: 4
   debugCpuCharacter: 1
   debugDifficulty: 0
   debugSpawnKey: 102

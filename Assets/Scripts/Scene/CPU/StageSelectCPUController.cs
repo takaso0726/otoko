@@ -39,6 +39,51 @@ public class StageSelectCPUController : MonoBehaviour
         public Sprite selectedSprite;
     }
 
+    /// <summary>
+    /// シーンをアセット（SceneAsset）で管理するための参照。
+    /// Inspectorでは「Scene Asset」欄にシーンをドラッグ＆ドロップする。
+    /// SceneAssetはエディタ専用でビルドでは使えないため、エディタ上でアセットから
+    /// シーンのパス（Assets/.../XXX.unity）を自動取得して保持する。名前ではなくパスなので重複しない。
+    /// </summary>
+    [System.Serializable]
+    public class SceneReference
+    {
+        [Tooltip("シーンアセットをドラッグ＆ドロップで設定する。Build Settingsに登録しておくこと。")]
+        [SerializeField] UnityEngine.Object sceneAsset;
+        [SerializeField, HideInInspector] string scenePath;
+
+        public bool IsAssigned => !string.IsNullOrEmpty(scenePath);
+        public string ScenePath => scenePath;
+
+#if UNITY_EDITOR
+        // アセットから最新のパスを取り込む（リネーム／移動にも追従する）。OnValidateから呼ぶ。
+        public void Refresh(Object context)
+        {
+            if (sceneAsset == null) { scenePath = string.Empty; return; }
+
+            if (!(sceneAsset is UnityEditor.SceneAsset))
+            {
+                Debug.LogWarning("[StageSelectCPUController] Scene Asset にはシーンアセットを設定してください。", context);
+                sceneAsset = null;
+                scenePath = string.Empty;
+                return;
+            }
+
+            scenePath = UnityEditor.AssetDatabase.GetAssetPath(sceneAsset);
+
+            bool inBuild = false;
+            foreach (var sc in UnityEditor.EditorBuildSettings.scenes)
+            {
+                if (sc.path == scenePath) { inBuild = true; break; }
+            }
+            if (!inBuild)
+            {
+                Debug.LogWarning($"[StageSelectCPUController] シーン「{sceneAsset.name}」がBuild Settingsに登録されていません。", context);
+            }
+        }
+#endif
+    }
+
     [Header("ステージ一覧（グリッド順）")]
     [SerializeField] StageEntry[] stages;
 
@@ -65,13 +110,21 @@ public class StageSelectCPUController : MonoBehaviour
     [Tooltip("各StageEntryのsceneNameが未設定（空文字）だった場合に使うフォールバック用のCPU戦インゲームのシーン名。Build Settingsに登録しておくこと。")]
     [SerializeField] string fallbackSceneName = "InGame1v1CPU";
     [SerializeField] float transitionDelay = 0.7f;
-    [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン名。")]
-    [SerializeField] string backSceneFallback = "CharacterSelectCPU";
+    [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン。")]
+    [SerializeField] SceneReference backScene = new SceneReference();
 
     int currentIndex;
     bool decided;
     bool isTransitioning;
     Coroutine cursorRoutine;
+
+#if UNITY_EDITOR
+    // 戻り先シーンのアセットからパスを更新する（Inspectorでの変更時・シーンロード時に呼ばれる）。
+    void OnValidate()
+    {
+        if (backScene != null) backScene.Refresh(this);
+    }
+#endif
 
     void OnEnable()
     {
@@ -283,10 +336,12 @@ public class StageSelectCPUController : MonoBehaviour
     // Bボタンで一個前のシーンへ戻る。
     void GoBack()
     {
-        string target = !string.IsNullOrEmpty(SceneHistory.PreviousSceneName) ? SceneHistory.PreviousSceneName : backSceneFallback;
+        string target = !string.IsNullOrEmpty(SceneHistory.PreviousSceneName)
+            ? SceneHistory.PreviousSceneName
+            : (backScene != null && backScene.IsAssigned ? backScene.ScenePath : null);
         if (string.IsNullOrEmpty(target))
         {
-            Debug.LogWarning("[StageSelectCPUController] 戻り先のシーンがありません（一個前のシーンが未記録で、backSceneFallbackも未設定です）。", this);
+            Debug.LogWarning("[StageSelectCPUController] 戻り先のシーンがありません（一個前のシーンが未記録で、Back Sceneも未設定です）。", this);
             return;
         }
 

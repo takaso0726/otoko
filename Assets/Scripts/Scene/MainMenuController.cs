@@ -56,18 +56,28 @@ public class MainMenuController : MonoBehaviour
     [Header("終了確認ポップアップ（PC版）")]
     [SerializeField] QuitConfirmPopup quitPopup;
 
-    [Header("戻る（Bボタン／Esc）")]
+    [Header("戻る（Bボタン／Esc 長押し）")]
     [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン。")]
     [SerializeField] SceneReference backSceneFallback;
+
+    [Tooltip("Bボタン（またはEsc）をこの秒数だけ押し続けると前のシーンに戻る。")]
+    [SerializeField, Min(0.1f)] float backHoldDuration = 1f;
 
     int currentIndex;
     bool inputLocked;
     Coroutine glowPulseRoutine;
 
+    float backHoldTimer;
+    bool backHolding;
+
+    /// <summary>Bボタン長押しの進行度（0〜1）。ゲージUIに流し込む用。</summary>
+    public float BackHoldProgress => backHolding ? Mathf.Clamp01(backHoldTimer / backHoldDuration) : 0f;
+
     void OnEnable()
     {
         // シーンに戻ってきた／再アクティブ化されたときに必ず入力ロックを解除する。
         inputLocked = false;
+        ResetBackHold();
     }
 
     void Start()
@@ -114,10 +124,13 @@ public class MainMenuController : MonoBehaviour
         if (inputLocked) return;
         if (items == null || items.Length == 0) return;
 
-        // Bボタン：一個前のシーンへ戻る（終了確認ポップアップが出ている間は無効）
-        if (ReadBack() && !(quitPopup != null && quitPopup.gameObject.activeInHierarchy))
+        // Bボタン長押し：一個前のシーンへ戻る（終了確認ポップアップが出ている間は無効）
+        if (quitPopup != null && quitPopup.gameObject.activeInHierarchy)
         {
-            GoBack();
+            ResetBackHold();
+        }
+        else if (UpdateBackHold())
+        {
             return;
         }
 
@@ -149,10 +162,53 @@ public class MainMenuController : MonoBehaviour
     }
 
     // Bボタン（ゲームパッドの東ボタン。Xbox系=B／PS系=○）。キーボードはEsc。
-    bool ReadBack()
+    // 押した瞬間
+    bool ReadBackDown()
     {
         return (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             || (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame);
+    }
+
+    // 押している間
+    bool ReadBackHeld()
+    {
+        return (Keyboard.current != null && Keyboard.current.escapeKey.isPressed)
+            || (Gamepad.current != null && Gamepad.current.buttonEast.isPressed);
+    }
+
+    void ResetBackHold()
+    {
+        backHolding = false;
+        backHoldTimer = 0f;
+    }
+
+    // 長押しが完了して戻る処理を実行したら true を返す
+    bool UpdateBackHold()
+    {
+        // 押し始めはこのシーンで「押した瞬間」を検出したときだけ。
+        // 前のシーンから押しっぱなしで遷移してきた場合に即戻りしないようにする。
+        if (ReadBackDown())
+        {
+            backHolding = true;
+            backHoldTimer = 0f;
+        }
+
+        if (!backHolding) return false;
+
+        if (!ReadBackHeld())
+        {
+            ResetBackHold(); // 途中で離したらキャンセル
+            return false;
+        }
+
+        backHoldTimer += Time.unscaledDeltaTime;
+        if (backHoldTimer >= backHoldDuration)
+        {
+            ResetBackHold();
+            GoBack();
+            return true;
+        }
+        return false;
     }
 
     // 一個前のシーンへ戻る。記録が無ければbackSceneFallbackを使う。
