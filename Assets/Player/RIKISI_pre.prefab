@@ -1877,8 +1877,8 @@ MonoBehaviour:
   crouchPunchSe: {fileID: 0}
   kickHitEffectData: {fileID: 11400000, guid: d4c9d40f25fe1244796e06fbb64cc7fc, type: 2}
   kickAtk: 60
-  kickMissFrames: 18
-  kickHitFrames: 18
+  kickMissFrames: 31
+  kickHitFrames: 30
   kickStunFrames: 12
   kickHitStopFrames: 2
   kickKnockback:
@@ -1887,13 +1887,13 @@ MonoBehaviour:
   kickStrength: 1
   kickHitbox:
     head: 0
-    body: 0
-    rightArm: 0
+    body: 1
+    rightArm: 1
     rightForeArm: 0
     rightHand: 0
-    rightUpLeg: 1
-    rightLeg: 1
-    rightFoot: 1
+    rightUpLeg: 0
+    rightLeg: 0
+    rightFoot: 0
     leftArm: 0
     leftForeArm: 0
     leftHand: 0
@@ -1901,8 +1901,8 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   kickTiming:
-    startupFrames: 0
-    activeFrames: 4
+    startupFrames: 17
+    activeFrames: 10
   kickMultiHit:
     allowMultiHit: 0
     maxHitCount: 1
@@ -1972,7 +1972,7 @@ MonoBehaviour:
   specialRequiredGauge: 100
   specialGaugeCost: 100
   specialFrames: 180
-  specialAtk: 100
+  specialAtk: 300
   specialHitStopFrames: 5
   specialKnockback:
     horizontalSpeed: 2
@@ -2035,8 +2035,8 @@ MonoBehaviour:
   escapeFramesAtZeroHp: 90
   escapeFramesAtFullHp: 24
   escapeReductionFramesPerInput: 9
-  throwHorizontalSpeed: 9
-  throwUpSpeed: 15
+  throwHorizontalSpeed: 18
+  throwUpSpeed: 20
   grabFailHorizontalSpeed: 3
   grabFailUpSpeed: 3
   throwInputStartDelayFrames: 10
@@ -2148,7 +2148,7 @@ MonoBehaviour:
   isResultMode: 0
   autoDetectResultScene: 1
   enableBananaKey: 1
-  bananaPrefab: {fileID: 0}
+  bananaPrefab: {fileID: 3694328444151948466, guid: 7cc9bc7e9dbd27b49bf7d041962724de, type: 3}
   bananaPositionOffset: {x: 0, y: 0.2, z: 0}
   bananaRotationOffset: {x: 0, y: 0, z: 0}
   bananaScale: {x: 1, y: 1, z: 1}
