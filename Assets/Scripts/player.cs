@@ -3029,6 +3029,10 @@ public class Player : MonoBehaviour
 
     public bool AiIsInAir => !Jumpflag;
     public bool AiCanUseSpecial => CanUseSpecial();
+    // ★追加：漢気復活（ダウン中にゲージを消費して即復活）が今できるか。CPUがダウン中にSpecialボタンで復活を狙う判断に使う。
+    //   TryKankiRevive()の成立条件（機能ON・ゲージが必要本数分たまっている）と同じ判定。
+    public bool AiCanKankiRevive =>
+        enableKankiRevive && kankiGauge >= kankiGaugePerBar * Mathf.Max(1, kankiReviveBarCost);
     public Transform AiOpponent => GetOpponentTransform();
     public Player AiOpponentPlayer => enemyPlayer;
 
