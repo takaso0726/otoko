@@ -480,10 +480,12 @@ public class Player : MonoBehaviour
     [SerializeField] float specialEffectLifetime = 1.5f;
 
     [Header("【必殺技】カットイン演出")]
-    [Tooltip("ON：必殺技発動時にカットインを再生する。再生中はP1・P2とも操作不可になる。")]
+    [Tooltip("ON：必殺技の発動前にカットインを再生し、終わってから技を放つ。再生中はP1・P2とも操作不可になる。")]
     [SerializeField] bool playSpecialCutIn = true;
     [Tooltip("カットインで表示するキャラ画像（未設定なら、CutInEffect側に設定済みの画像をそのまま使う）。")]
     [SerializeField] Sprite specialCutInSprite;
+    [Tooltip("CutInEffect側の「キャラ別画像リスト」と照合する、キャラクターの識別名。空ならこのオブジェクト名（\"(Clone)\"を除く）を使う。")]
+    [SerializeField] string cutInCharacterId;
     CutInEffect cutInEffect; // シーン内のカットイン演出（初回に探してキャッシュ）
 
     //=====================================================
@@ -3772,7 +3774,7 @@ public class Player : MonoBehaviour
         {
             if (CanUseSpecial())
             {
-                EnterSpecial();
+                StartSpecialWithCutIn(); // ★変更：カットイン演出が終わってから技を放つ
                 return;
             }
             GaugeDLog($"[{PlayerName}] 漢気ゲージが足りず必殺技を発動できません（現在{kankiGauge}/{specialRequiredGauge}）");
@@ -4990,26 +4992,55 @@ public class Player : MonoBehaviour
         return kankiGauge >= specialRequiredGauge;
     }
 
-    // ★追加：必殺技発動時のカットイン演出。再生中は自分・相手ともに操作不可にする。
-    void PlaySpecialCutIn()
+    // ★変更：必殺技の発動入口（HandleFreeInputから呼ぶ）。
+    //   カットインを使う場合は、カットイン（背景→キャラ画像の順に表示→すべて非表示）が終わってから
+    //   EnterSpecial()を呼ぶ＝「演出が終わったら技を放つ」。
+    //   カットイン中は自分・相手ともに操作不可（IsCutInLocked）で、Animatorも止める。
+    //   カットインを使わない／CutInEffectが見つからない場合は、従来どおり即座に発動する。
+    void StartSpecialWithCutIn()
     {
-        if (!playSpecialCutIn) return;
+        if (!TryPlaySpecialCutIn()) EnterSpecial();
+    }
+
+    // カットインを再生できたらtrueを返す（この場合、EnterSpecial()はカットイン終了時に呼ばれる）。
+    bool TryPlaySpecialCutIn()
+    {
+        if (!playSpecialCutIn) return false;
 
         if (cutInEffect == null) cutInEffect = FindAnyObjectByType<CutInEffect>();
         if (cutInEffect == null)
         {
-            Debug.LogWarning($"[{PlayerName}] シーン内にCutInEffectが見つかりません。カットインは再生されません。", this);
-            return;
+            Debug.LogWarning($"[{PlayerName}] シーン内にCutInEffectが見つかりません。カットインなしで必殺技を発動します。", this);
+            return false;
         }
 
-        int playerNumber = IsRightSidePlayer() ? 2 : 1;
-        cutInEffect.Play(playerNumber, specialCutInSprite, EndCutInFreeze);
+        // 移動中に必殺技を出した場合に、歩きアニメーションのまま止まって見えないようにする
+        StopMoveAnimation();
 
-        if (!cutInEffect.IsPlaying) return; // 即終了した場合はロックしない
+        int playerNumber = IsRightSidePlayer() ? 2 : 1;
+        cutInEffect.Play(playerNumber, GetCutInCharacterId(), specialCutInSprite, OnSpecialCutInFinished);
 
         SetCutInLock(true);
         SetAnimatorFrozenForCutIn(true);
         if (enemyPlayer != null) enemyPlayer.SetAnimatorFrozenForCutIn(true);
+        return true;
+    }
+
+    // カットインのキャラ別画像を選ぶための識別名。Inspectorで指定が無ければ、オブジェクト名から"(Clone)"を除いたものを使う。
+    string GetCutInCharacterId()
+    {
+        if (!string.IsNullOrWhiteSpace(cutInCharacterId)) return cutInCharacterId.Trim();
+        return gameObject.name.Replace("(Clone)", "").Trim();
+    }
+
+    // カットイン終了時（2つの画像を表示し終えて非表示にした時）に呼ばれる：ロック解除 → 技を放つ
+    void OnSpecialCutInFinished()
+    {
+        EndCutInFreeze();
+        if (this == null) return; // シーン遷移などで自分が破棄されていたら何もしない
+
+        // カットイン中に状態が変わっていた（やられた等）場合は発動しない（ゲージは未消費のまま）
+        if (HP > 0 && AiCanAct && CanUseSpecial()) EnterSpecial();
     }
 
     // カットイン終了時に呼ばれる：ロック解除＋アニメーション再開
@@ -5067,8 +5098,6 @@ public class Player : MonoBehaviour
         {
             se.PlayOneShot(specialSe);
         }
-
-        PlaySpecialCutIn(); // ★追加：カットイン演出（再生中は全員操作不可）
 
         if (specialEffectPrefab != null)
         {
