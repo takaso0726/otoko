@@ -1592,6 +1592,9 @@ MonoBehaviour:
   specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
   specialEffectOffset: {x: 0, y: 0, z: 0}
   specialEffectLifetime: 2.45
+  playSpecialCutIn: 1
+  specialCutInSprite: {fileID: 0}
+  cutInCharacterId: 
   enableHeadHitboxOnAttack: 0
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
@@ -1623,11 +1626,13 @@ MonoBehaviour:
   throwUpSpeed: 15
   grabFailHorizontalSpeed: 3
   grabFailUpSpeed: 3
-  throwReleaseRecoveryFrames: 20
   throwInputStartDelayFrames: 10
   grabLiftFrames: 20
   grabHoldFrames: 40
   grabHoldOffset: {x: 0, y: 0.5, z: 1.35}
+  throwReleaseRecoveryFrames: 20
+  throwWhiffRecoveryFrames: 20
+  throwEscapedRecoveryFrames: 20
   guardFrames: 30
   MenBlock_se: {fileID: 8300000, guid: 007e2ac24e3c0ff4d9128441104ce2dc, type: 3}
   Men_particle: {fileID: 8049100662646873597, guid: eb3bdfa2eb6b25c4693f8900c7cf4ed7, type: 3}
@@ -1727,6 +1732,15 @@ MonoBehaviour:
   showRebornTimeBar: 1
   rebornTimeBarWidthRatio: 0.4
   rebornTimeYRatio: 0.03
+  showOverheadLabel: 1
+  overheadLabelFontSize: 28
+  overheadLabelHeadMargin: 0.45
+  overheadLabelFallbackHeight: 2.3
+  overheadLabelOffset: {x: -0.3, y: 1, z: 0}
+  overheadLabelHideWhileDown: 1
+  overheadLabel1PColor: {r: 0.15, g: 0.45, b: 1, a: 1}
+  overheadLabel2PColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
+  overheadLabelCpuColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   isResultMode: 0
   autoDetectResultScene: 1
   enableBananaKey: 1

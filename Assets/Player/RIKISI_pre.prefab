@@ -2145,6 +2145,15 @@ MonoBehaviour:
   showRebornTimeBar: 1
   rebornTimeBarWidthRatio: 0.4
   rebornTimeYRatio: 0.03
+  showOverheadLabel: 1
+  overheadLabelFontSize: 28
+  overheadLabelHeadMargin: 0.45
+  overheadLabelFallbackHeight: 2.3
+  overheadLabelOffset: {x: -0.5, y: 1.3, z: 0}
+  overheadLabelHideWhileDown: 1
+  overheadLabel1PColor: {r: 0.15, g: 0.45, b: 1, a: 1}
+  overheadLabel2PColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
+  overheadLabelCpuColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   isResultMode: 0
   autoDetectResultScene: 1
   enableBananaKey: 1
