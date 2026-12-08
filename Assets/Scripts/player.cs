@@ -479,6 +479,13 @@ public class Player : MonoBehaviour
     [SerializeField] Vector3 specialEffectOffset = new Vector3(0f, 1.0f, 0f);
     [SerializeField] float specialEffectLifetime = 1.5f;
 
+    [Header("【必殺技】カットイン演出")]
+    [Tooltip("ON：必殺技発動時にカットインを再生する。再生中はP1・P2とも操作不可になる。")]
+    [SerializeField] bool playSpecialCutIn = true;
+    [Tooltip("カットインで表示するキャラ画像（未設定なら、CutInEffect側に設定済みの画像をそのまま使う）。")]
+    [SerializeField] Sprite specialCutInSprite;
+    CutInEffect cutInEffect; // シーン内のカットイン演出（初回に探してキャッシュ）
+
     //=====================================================
     // ■ 09 【キャラ固有】ヤンキー頭・力士体
     //=====================================================
@@ -549,10 +556,6 @@ public class Player : MonoBehaviour
     [SerializeField] float grabFailHorizontalSpeed = 3f;
     [Tooltip("★追加：投げ不成立時に、お互いを後方へ吹き飛ばす上方向の初速。大きいほど放物線の弧が高くなる。")]
     [SerializeField] float grabFailUpSpeed = 3f;
-    [Tooltip("★追加：掴んでいる間に方向入力（前／後）をした時は、拘束時間の終了を待たずに即座に投げ飛ばす。\n" +
-             "投げ飛ばした後、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
-             "※拘束時間の残りがこれより短ければ、残り時間のほうが使われる。")]
-    [SerializeField] int throwReleaseRecoveryFrames = 20;
     [Tooltip("★追加：掴みが成立してから、方向入力による即時投げを受け付け始めるまでのフレーム数（60F=1秒）。\n" +
              "この間は入力しても投げに移行せず、掴んだ状態を保つ。この間の入力は先行入力としては扱わず、\n" +
              "経過後も入力し続けている（押しっぱなし）場合に投げが決まる。")]
@@ -568,6 +571,16 @@ public class Player : MonoBehaviour
     [Tooltip("相手を固定する位置。掴んでいる側のルート位置からの相対位置で、掴んでいる側の向きに合わせて回転する（左右どちらを向いていても同じ見た目になる）。\n" +
              "Z＝前方（向いている方向）へのズレ／Y＝高さ／X＝奥行き（通常は0）。")]
     [SerializeField] Vector3 grabHoldOffset = new Vector3(0f, 2.5f, 0.5f);
+
+    [Header("【投げ】投げの後隙（行動不能フレーム）")]
+    [Tooltip("★追加：投げが成立して相手を投げ飛ばした後の後隙。投げ飛ばしてから、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
+             "※掴んでいる間の方向入力で、拘束時間の終了を待たずに投げた場合：拘束時間の残りがこれより短ければ、残り時間のほうが使われる。\n" +
+             "※拘束時間が切れて投げた場合：この値だけ必ず硬直する。0なら硬直なし。")]
+    [SerializeField] int throwReleaseRecoveryFrames = 20;
+    [Tooltip("★追加：投げの空振りの後隙。手が相手に触れないまま、投げ動作の受付フレーム数（throwFrames）が終わった後に、さらに行動できない硬直フレーム数（60F=1秒）。0なら硬直なし。")]
+    [SerializeField] int throwWhiffRecoveryFrames = 20;
+    [Tooltip("★追加：掴んだ相手に脱出された時の後隙。脱出された後に、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。0なら脱出された瞬間に行動できる。")]
+    [SerializeField] int throwEscapedRecoveryFrames = 20;
 
     //=====================================================
     // ■ 11 【ガード】仁王立ち
@@ -1379,6 +1392,7 @@ public class Player : MonoBehaviour
 
     bool canThrow = true;            // 投げの多重発生を防ぐフラグ
     bool throwReaching;              // ★追加：投げ動作中で、まだ掴みが成立しておらず手の当たり判定の接触を待っている間（接触した瞬間にfalseになる）
+    bool throwInRecovery;             // ★追加：投げの後隙（行動不能の硬直）に入っているか。EnterThrowでfalseに戻る
 
     // ★追加：投げ（掴み）仕様変更用の相互参照・タイマー
     Player grabbedTarget;            // 自分が今掴んでいる相手（掴む側の時だけ使用。掴んでいなければnull）
@@ -1747,8 +1761,7 @@ public class Player : MonoBehaviour
     void Awake()
     {
         if (autoDetectResultScene && !isResultMode
-            && (FindAnyObjectByType<InGame1V1ResultController>(FindObjectsInactive.Include) != null
-                || FindAnyObjectByType<InGame1V1CPUResultController>(FindObjectsInactive.Include) != null)) // CPU戦のリザルトも検知する
+            && FindAnyObjectByType<InGame1V1ResultController>(FindObjectsInactive.Include) != null)
         {
             isResultMode = true;
             DLog($"[{PlayerName}] リザルト画面を検知したため、リザルト画面モードで起動します");
@@ -2192,6 +2205,7 @@ public class Player : MonoBehaviour
         CurrentFrame = 0;
         rebornFreezeEndFrame = 0;
         IsIntroLocked = false;
+        IsCutInLocked = false; // ★追加
     }
 
     //=====================================================
@@ -2213,8 +2227,12 @@ public class Player : MonoBehaviour
     public static bool IsIntroLocked { get; private set; }
     public static void SetIntroLock(bool locked) { IsIntroLocked = locked; }
 
-    // 復活演出中、または開始演出中（＝全員が動けない間）
-    public static bool IsActionFrozen => IsRebornFreezing || IsIntroLocked;
+    // ★追加：カットイン演出中の全員停止（必殺技のカットイン中は、P1・P2とも操作・状態更新を止める）
+    public static bool IsCutInLocked { get; private set; }
+    public static void SetCutInLock(bool locked) { IsCutInLocked = locked; }
+
+    // 復活演出中、開始演出中、またはカットイン中（＝全員が動けない間）
+    public static bool IsActionFrozen => IsRebornFreezing || IsIntroLocked || IsCutInLocked;
 
     // Updateの先頭で呼ぶ。同じ描画フレーム内で2人目以降のPlayerが呼んでも二重には進まない。
     static void AdvanceFrameClock()
@@ -3011,8 +3029,6 @@ public class Player : MonoBehaviour
 
     public bool AiIsInAir => !Jumpflag;
     public bool AiCanUseSpecial => CanUseSpecial();
-    // 漢気復活（L1）に必要なゲージが足りているか（CPUが「連打してから漢気復活する」判断に使う）
-    public bool AiCanKankiRevive => enableKankiRevive && kankiGauge >= kankiGaugePerBar * Mathf.Max(1, kankiReviveBarCost);
     public Transform AiOpponent => GetOpponentTransform();
     public Player AiOpponentPlayer => enemyPlayer;
 
@@ -4551,6 +4567,7 @@ public class Player : MonoBehaviour
         currentState = PlayerState.Throw;
         stateTimer = throwFrames;
         throwGrabbedThisThrow = false;   // ★追加：まだ掴めていない（掴めないまま終われば空振り）
+        throwInRecovery = false;      // ★追加：後隙状態をリセット
         missSePlayedThisAttack = false;
         pendingAttackSe = null;
         animator.SetTrigger("Throw-start"); // 掴み（ホールド）モーション。飛ばす瞬間は別トリガー"Throw-release"を使う
@@ -4720,7 +4737,17 @@ public class Player : MonoBehaviour
         DisableAllHitboxes();
         isGuarding = false;
         canThrow = true;
-        currentState = PlayerState.Idle;
+        // ★追加：脱出された後隙。Throw状態のまま硬直させ、時間が来たらTickBusyStateがIdleへ戻す（0ならこれまで通り即Idle）。
+        if (throwEscapedRecoveryFrames > 0)
+        {
+            throwInRecovery = true;
+            throwReaching = false;
+            stateTimer = throwEscapedRecoveryFrames;
+        }
+        else
+        {
+            currentState = PlayerState.Idle;
+        }
         animator.SetTrigger("Throw-whiff"); // 投げ失敗（逃げられた）演出用トリガー
     }
 
@@ -4959,6 +4986,44 @@ public class Player : MonoBehaviour
         return kankiGauge >= specialRequiredGauge;
     }
 
+    // ★追加：必殺技発動時のカットイン演出。再生中は自分・相手ともに操作不可にする。
+    void PlaySpecialCutIn()
+    {
+        if (!playSpecialCutIn) return;
+
+        if (cutInEffect == null) cutInEffect = FindAnyObjectByType<CutInEffect>();
+        if (cutInEffect == null)
+        {
+            Debug.LogWarning($"[{PlayerName}] シーン内にCutInEffectが見つかりません。カットインは再生されません。", this);
+            return;
+        }
+
+        int playerNumber = IsRightSidePlayer() ? 2 : 1;
+        cutInEffect.Play(playerNumber, specialCutInSprite, EndCutInFreeze);
+
+        if (!cutInEffect.IsPlaying) return; // 即終了した場合はロックしない
+
+        SetCutInLock(true);
+        SetAnimatorFrozenForCutIn(true);
+        if (enemyPlayer != null) enemyPlayer.SetAnimatorFrozenForCutIn(true);
+    }
+
+    // カットイン終了時に呼ばれる：ロック解除＋アニメーション再開
+    void EndCutInFreeze()
+    {
+        SetCutInLock(false);
+        SetAnimatorFrozenForCutIn(false);
+        if (enemyPlayer != null) enemyPlayer.SetAnimatorFrozenForCutIn(false);
+    }
+
+    // カットイン中はAnimatorも止める（止めないと、技のアニメーションだけが先に進んで当たり判定とズレるため）
+    void SetAnimatorFrozenForCutIn(bool frozen)
+    {
+        if (animator == null) return;
+        if (frozen) animator.speed = 0f;
+        else if (!IsHitStopping) animator.speed = 1f; // ヒットストップ中ならEndHitStopが戻す
+    }
+
     // 必殺技発動処理。左足（LeftFoot/LeftUpLeg/LeftLeg）の当たり判定をONにして、
     // その状態でspecialFramesフレーム（既定180F=3秒）だけ攻撃を行う。
     // この間は移動のみ可能（攻撃・ガード・投げ・ジャンプ・必殺技の再発動は不可）で、
@@ -4998,6 +5063,8 @@ public class Player : MonoBehaviour
         {
             se.PlayOneShot(specialSe);
         }
+
+        PlaySpecialCutIn(); // ★追加：カットイン演出（再生中は全員操作不可）
 
         if (specialEffectPrefab != null)
         {
@@ -5112,6 +5179,7 @@ public class Player : MonoBehaviour
         {
             ResolveThrowLaunch(); // 方向入力ありなので必ず「投げ成立」になる（grabbedTargetはnullに戻る）
             stateTimer = Mathf.Min(stateTimer, throwReleaseRecoveryFrames); // 投げ飛ばしモーションぶんだけ硬直してからIdleへ戻る
+            throwInRecovery = true; // ★追加：以降は後隙（硬直）として消化する
             return;
         }
 
@@ -5143,12 +5211,26 @@ public class Player : MonoBehaviour
         }
 
         // ★追加：相手を一度も掴めないまま投げ動作が終わったら空振り
-        if (currentState == PlayerState.Throw && !throwGrabbedThisThrow) PlayMissSe();
+        if (currentState == PlayerState.Throw && !throwGrabbedThisThrow && !throwInRecovery) PlayMissSe(); // ★変更：後隙に入る前の1回だけ
 
         // ★追加：掴み拘束が時間切れになった＝相手が脱出できなかった場合、ここで実際に投げ飛ばす
-        if (currentState == PlayerState.Throw)
+        if (currentState == PlayerState.Throw && !throwInRecovery) // ★変更：後隙中は再判定しない
         {
             ResolveThrowLaunch();
+            // ★追加：投げの後隙。空振り／拘束時間切れで投げ飛ばした場合は、Throw状態のまま硬直してからIdleへ戻る。
+            //   （方向入力なしの投げ不成立はThrown状態へ移るため、ここには入らない）
+            if (currentState == PlayerState.Throw)
+            {
+                int recovery = throwGrabbedThisThrow ? throwReleaseRecoveryFrames : throwWhiffRecoveryFrames;
+                if (recovery > 0)
+                {
+                    throwInRecovery = true;
+                    throwReaching = false;
+                    DisableAllHitboxes();
+                    stateTimer = recovery;
+                    return;
+                }
+            }
         }
 
         // ★追加：投げ不成立（方向入力なしのタイムアウト）で自分自身もPushBackFromGrabFailure()により
@@ -5171,6 +5253,7 @@ public class Player : MonoBehaviour
         isGuarding = false;
         canThrow = true;
         throwReaching = false; // ★追加：掴めないまま投げ動作が終わった場合も、掴み待ちを終える
+        throwInRecovery = false;
         currentState = PlayerState.Idle;
     }
 
