@@ -890,6 +890,30 @@ public class Player : MonoBehaviour
     [Tooltip("表示する位置（画面上端からの距離。画面高さに対する割合）。大きくしすぎると連打メッセージと重なる。")]
     [SerializeField] float rebornTimeYRatio = 0.03f;
 
+    //-----------------------------------------------------
+    // ★追加：頭上のプレイヤー表示（1P／2P／CPU）
+    //   キャラクターの頭上に「1P」（青）「2P」（赤）「CPU」（灰）の札を表示する。
+    //   ・CPU戦（enemyが設定されている時）は、相手のEnemyの頭上にも「CPU」を表示する。
+    //   ・PlayerCPU等でAI操作されているPlayerも「CPU」になる。
+    //   ・ダウン中／キャラが非表示の間（復活演出で相手を隠している時など）／カットイン中／リザルト画面／ダミーでは出さない。
+    //-----------------------------------------------------
+    [Header("【UI表示】頭上のプレイヤー表示（1P／2P／CPU）")]
+    [Tooltip("ONにすると、キャラクターの頭上に「1P」「2P」「CPU」を表示する。")]
+    [SerializeField] bool showOverheadLabel = true;
+    [Tooltip("札の文字サイズ（画面の高さ1080の時の値。画面サイズとカメラまでの距離に応じて自動で拡大縮小される）")]
+    [SerializeField] int overheadLabelFontSize = 28;
+    [Tooltip("頭ボーン（Humanoid）の位置から、札の下端までの余白（m）。大きいほど札が高い位置に出る。")]
+    [SerializeField] float overheadLabelHeadMargin = 0.45f;
+    [Tooltip("Humanoidでない／頭ボーンが取れない時に使う、足元から札の下端までの高さ（m）。")]
+    [SerializeField] float overheadLabelFallbackHeight = 2.3f;
+    [Tooltip("札の位置の微調整（ワールド座標のずれ・m）。X＝画面の奥行き方向／Y＝上下／Z＝画面の左右方向（このゲームは横から見るので、Zを変えると札が左右に動く）。上の高さ設定に加算される。")]
+    [SerializeField] Vector3 overheadLabelOffset = Vector3.zero;
+    [Tooltip("ONなら、ダウン中（HPが0）は札を出さない。")]
+    [SerializeField] bool overheadLabelHideWhileDown = true;
+    [SerializeField] Color overheadLabel1PColor = new Color(0.15f, 0.45f, 1f, 1f);   // 1P：青
+    [SerializeField] Color overheadLabel2PColor = new Color(0.9f, 0.15f, 0.15f, 1f);  // 2P：赤
+    [SerializeField] Color overheadLabelCpuColor = new Color(0.5f, 0.5f, 0.5f, 1f);  // CPU：灰
+
     //=====================================================
     // ■ 16 【リザルト】リザルト画面モード
     //=====================================================
@@ -3158,9 +3182,144 @@ public class Player : MonoBehaviour
         }
     }
 
+    //=====================================================
+    // ★追加：頭上のプレイヤー表示（1P／2P／CPU）
+    //   OnGUIで、キャラの頭上のワールド座標を画面座標へ変換して札を描く。
+    //=====================================================
+    UnityEngine.Camera overheadCamera;
+    GUIStyle overheadLabelStyle;
+    UnityEngine.Renderer[] overheadOwnRenderers;    // 自分の見た目のRenderer（キャラが表示中かの判定用）
+    UnityEngine.Renderer[] overheadEnemyRenderers;  // CPU(Enemy)の見た目のRenderer
+    Enemy overheadEnemyCached;                      // 上のキャッシュがどのEnemyのものか
+    Animator overheadEnemyAnimator;                 // CPU(Enemy)の頭ボーン取得用
+
+    void DrawOverheadLabels()
+    {
+        if (UnityEngine.Event.current.type != UnityEngine.EventType.Repaint) return;
+        if (!showOverheadLabel || isResultMode || isDummy) return;
+        if (IsCutInLocked) return; // カットイン演出の画像に重ならないようにする
+
+        // 自分（1P／2P、AI操作ならCPU）
+        if (!(overheadLabelHideWhileDown && HP <= 0) && AnyBodyRendererVisible(this, ref overheadOwnRenderers))
+        {
+            string text;
+            Color color;
+            if (isAiControlled) { text = "CPU"; color = overheadLabelCpuColor; }
+            else if (IsRightSidePlayer()) { text = "2P"; color = overheadLabel2PColor; }
+            else { text = "1P"; color = overheadLabel1PColor; }
+            DrawOverheadLabel(GetOverheadAnchor(transform, animator), text, color);
+        }
+
+        // CPU戦：相手のEnemyの頭上にも「CPU」を出す
+        if (enemy != null && enemy.gameObject.activeInHierarchy)
+        {
+            if (enemy != overheadEnemyCached)
+            {
+                overheadEnemyCached = enemy;
+                overheadEnemyRenderers = null;
+                overheadEnemyAnimator = enemy.GetComponentInChildren<Animator>(true);
+            }
+            if (AnyBodyRendererVisible(enemy, ref overheadEnemyRenderers))
+            {
+                DrawOverheadLabel(GetOverheadAnchor(enemy.transform, overheadEnemyAnimator), "CPU", overheadLabelCpuColor);
+            }
+        }
+    }
+
+    // 札の下端中央を合わせるワールド座標を返す。
+    //   XZは足元（ルート）の位置、Yは頭ボーンの高さ＋余白。しゃがみ・ジャンプ・掴まれ中の持ち上げにも高さが追従する。
+    //   Humanoidでない場合は、足元からoverheadLabelFallbackHeightの高さにする。
+    Vector3 GetOverheadAnchor(Transform root, Animator anim)
+    {
+        Vector3 p = root.position;
+        float y = p.y + overheadLabelFallbackHeight;
+        if (anim != null && anim.isHuman)
+        {
+            Transform head = anim.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null) y = head.position.y + overheadLabelHeadMargin;
+        }
+        return new Vector3(p.x, y, p.z) + overheadLabelOffset;
+    }
+
+    // 札を描くカメラ。演出カメラ（FightingCameraController）が付いているカメラを優先し、無ければMainCamera。
+    UnityEngine.Camera GetOverheadCamera()
+    {
+        if (overheadCamera != null && overheadCamera.isActiveAndEnabled) return overheadCamera;
+
+        overheadCamera = null;
+        if (fightingCamera != null) overheadCamera = fightingCamera.GetComponentInChildren<UnityEngine.Camera>();
+        if (overheadCamera == null) overheadCamera = UnityEngine.Camera.main;
+        return overheadCamera;
+    }
+
+    // キャラの見た目（SkinnedMeshRenderer／MeshRenderer）が1つでも表示中ならtrue。
+    //   復活演出・ダウン中の「相手を非表示にする」処理はRendererを無効化するので、その間は札も消すために使う。
+    //   見た目のRendererが1つも見つからないキャラは、判定できないので常に表示扱いにする。
+    static bool AnyBodyRendererVisible(Component owner, ref UnityEngine.Renderer[] cache)
+    {
+        if (cache == null)
+        {
+            var list = new System.Collections.Generic.List<UnityEngine.Renderer>();
+            list.AddRange(owner.GetComponentsInChildren<SkinnedMeshRenderer>(true));
+            list.AddRange(owner.GetComponentsInChildren<MeshRenderer>(true));
+            cache = list.ToArray();
+        }
+        if (cache.Length == 0) return true;
+
+        foreach (UnityEngine.Renderer r in cache)
+        {
+            if (r != null && r.enabled && r.gameObject.activeInHierarchy) return true;
+        }
+        return false;
+    }
+
+    // 札を1枚描く。worldAnchorが札の下端中央。色付きの板に白文字、黒い縁取り。
+    void DrawOverheadLabel(Vector3 worldAnchor, string text, Color color)
+    {
+        UnityEngine.Camera cam = GetOverheadCamera();
+        if (cam == null) return;
+
+        Vector3 sp = cam.WorldToScreenPoint(worldAnchor);
+        if (sp.z <= 0f) return; // カメラの後ろ側
+
+        // 画面の高さ（1080基準）と、カメラまでの距離（10m基準）に応じて大きさを変える
+        float scale = (Screen.height / 1080f) * Mathf.Clamp(10f / sp.z, 0.6f, 1.5f);
+        int fontSize = Mathf.Max(8, Mathf.RoundToInt(overheadLabelFontSize * scale));
+
+        if (overheadLabelStyle == null)
+        {
+            overheadLabelStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter,
+                wordWrap = false,
+                padding = new UnityEngine.RectOffset(0, 0, 0, 0),
+            };
+        }
+        overheadLabelStyle.fontSize = fontSize;
+        overheadLabelStyle.normal.textColor = Color.white;
+
+        Vector2 textSize = overheadLabelStyle.CalcSize(new GUIContent(text));
+        float w = textSize.x + fontSize * 0.9f;
+        float h = textSize.y + fontSize * 0.3f;
+        float border = Mathf.Max(2f, fontSize * 0.08f);
+        float x = sp.x - w * 0.5f;
+        float y = (Screen.height - sp.y) - h; // 札の下端中央を、頭上の点に合わせる
+
+        Color prev = GUI.color;
+        GUI.color = Color.black; // 縁取り
+        GUI.DrawTexture(new Rect(x - border, y - border, w + border * 2f, h + border * 2f), Texture2D.whiteTexture);
+        GUI.color = color;       // 板
+        GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
+        GUI.color = prev;
+
+        GUI.Label(new Rect(x, y, w, h), text, overheadLabelStyle);
+    }
+
     void OnGUI()
     {
         DrawStunComboDebug(); // ★追加：F10のやられ連続ヒット数表示
+        DrawOverheadLabels(); // ★追加：頭上の1P／2P／CPU表示
 
         if (!showMashPrompt && !showMashRemainingCount && !showMashButtonImage && !showRebornTimeLimit) return;
         if (currentState != PlayerState.KnockedDown) return;
