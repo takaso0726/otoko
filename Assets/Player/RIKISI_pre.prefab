@@ -1976,7 +1976,7 @@ MonoBehaviour:
   specialHitStopFrames: 5
   specialKnockback:
     horizontalSpeed: 2
-    upSpeed: 15
+    upSpeed: 30
   specialStrength: 2
   specialStunFrames: 10
   specialHitbox:
@@ -2007,6 +2007,7 @@ MonoBehaviour:
   specialEffectLifetime: 2.45
   playSpecialCutIn: 1
   specialCutInSprite: {fileID: 0}
+  cutInCharacterId: 
   enableHeadHitboxOnAttack: 0
   enableBodyHitboxOnAttack: 1
   bodyHitboxObjectName: body
