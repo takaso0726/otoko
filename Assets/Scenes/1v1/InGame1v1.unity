@@ -386,8 +386,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CutInEffect
   cutInRoot: {fileID: 1753433905}
-  backgroundImage: {fileID: 1942138634}
-  characterImage: {fileID: 2050786932}
+  backgroundImageP1: {fileID: 1942138634}
+  characterImageP1: {fileID: 2050786932}
+  backgroundImageP2: {fileID: 0}
+  characterImageP2: {fileID: 0}
   characterCutIns:
   - characterId: P1
     spriteP1: {fileID: 0}
@@ -406,8 +408,8 @@ MonoBehaviour:
     spriteP2: {fileID: 0}
   bgSpriteP1: {fileID: 21300000, guid: a9f8b687f50b1d94da43897f9e6c3076, type: 3}
   bgSpriteP2: {fileID: 21300000, guid: e2bd97c9be3f61644b6eaff12dd0909b, type: 3}
-  characterSpriteP1: {fileID: 21300000, guid: 14f48ddf7d238a648acc6c39875d9b42, type: 3}
-  characterSpriteP2: {fileID: 21300000, guid: 8f4995b43dd901d428a1fa29d881cabb, type: 3}
+  characterSpriteP1: {fileID: 0}
+  characterSpriteP2: {fileID: 0}
   playSimultaneously: 1
   bgRevealDuration: 1.1
   bgCurve:
@@ -443,13 +445,19 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  bgRevealDirection: {x: 1, y: -1}
+  bgRevealDirectionP1: {x: 1, y: -1}
+  bgRevealDirectionP2: {x: -1, y: -1}
   flipBackgroundForP2: 1
   characterDelay: 0
-  characterSpeed: 200
+  characterSpeed: 350
+  characterRevealDirectionP1: {x: 1, y: 0}
+  characterRevealDirectionP2: {x: -1, y: 0}
   flipCharacterForP2: 1
   useNativeSize: 0
   useUnscaledTime: 1
+  alwaysOnTop: 1
+  frontSortingOrder: 32767
+  debugLog: 1
 --- !u!1 &112993676
 GameObject:
   m_ObjectHideFlags: 0
