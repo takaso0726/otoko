@@ -508,6 +508,9 @@ public class Player : MonoBehaviour
     [Tooltip("力士用：必殺技（ult）の発生（Special Timingの Startup Frames）が終わった瞬間に、向いている方向へ与える初速（m/s）。発生中は加速しない。上の「enableBodyHitboxOnAttack」がONの時だけ有効。0なら加速しない。\n" +
              "※止まるまでの距離はRigidbodyのDragや地面の摩擦に左右される。")]
     [SerializeField] float bodySpecialDashSpeed = 8f;
+    [Tooltip("力士用：キック（通常／上／下）の発生（Kick Timingの Startup Frames）が終わった瞬間に、向いている方向へ与える初速（m/s）。発生中は加速しない。上の「enableBodyHitboxOnAttack」がONの時だけ有効。0なら加速しない。\n" +
+             "※「少し前に出る」程度なら2～4程度から調整。止まるまでの距離はRigidbodyのDragや地面の摩擦に左右される。")]
+    [SerializeField] float bodyKickDashSpeed = 3f;
 
     //=====================================================
     // ■ 10 【投げ】投げ・掴み・脱出
@@ -1219,6 +1222,7 @@ public class Player : MonoBehaviour
     }
 
     bool pendingSpecialDash; // 必殺技の発生が終わるのを待っている加速の予約
+    bool pendingKickDash;    // 力士用：キックの発生が終わるのを待っている前進の予約
 
 
      //=====================================================
@@ -1251,6 +1255,7 @@ public class Player : MonoBehaviour
                EnableAttackHitboxes(hitbox);
                attackPhase = AttackPhase.Active;
                TryFireSpecialDash(); // ★追加：発生0Fの必殺技は、出した瞬間に加速する
+               TryFireKickDash();    // ★追加：発生0Fのキックは、出した瞬間に前進する（力士用）
           }
      }
 
@@ -1268,6 +1273,7 @@ public class Player : MonoBehaviour
                EnableAttackHitboxes(pendingHitbox);
                attackPhase = AttackPhase.Active;
                TryFireSpecialDash(); // ★追加：必殺技の発生が終わった瞬間に加速する
+               TryFireKickDash();    // ★追加：キックの発生が終わった瞬間に前進する（力士用）
           }
           if (attackPhase == AttackPhase.Active && active > 0 && attackElapsedFrames >= startup + active)
           {
@@ -1290,6 +1296,23 @@ public class Player : MonoBehaviour
 
           rb.AddForce(dashDir.normalized * bodySpecialDashSpeed, ForceMode.VelocityChange);
           DLog($"[{PlayerName}] 必殺技の前方加速 dir={dashDir.normalized} speed={bodySpecialDashSpeed}");
+     }
+
+     // ★追加：力士用。キック（通常／上／下）の発生が終わった（当たり判定がONになった）瞬間に、向いている方向へ1回だけ前進する。
+     //   キックが途中で中断されていた場合（currentStateがキックでない）は、予約を破棄して何もしない。
+     void TryFireKickDash()
+     {
+          if (!pendingKickDash) return;
+          pendingKickDash = false;
+          if (rb == null) return;
+          if (currentState != PlayerState.Kick && currentState != PlayerState.UpKick && currentState != PlayerState.DownKick) return;
+
+          Vector3 dashDir = transform.forward;
+          dashDir.y = 0f;
+          if (dashDir.sqrMagnitude <= 0.0001f) return;
+
+          rb.AddForce(dashDir.normalized * bodyKickDashSpeed, ForceMode.VelocityChange);
+          DLog($"[{PlayerName}] キックの前進 dir={dashDir.normalized} speed={bodyKickDashSpeed}");
      }
 
      // FrameMeterが読む公開プロパティ
@@ -4505,6 +4528,9 @@ public class Player : MonoBehaviour
         ResetAttackTriggers();
         attackLandedThisAttack = false; // 空振り判定用にリセット
         ResetMultiHitCount();           // 多段ヒットカウントを新しい攻撃用にリセット
+
+        // ★追加：力士用。キックの発生が終わった瞬間に少し前へ出る（予約だけ行い、実際はTryFireKickDashで加速）
+        pendingKickDash = enableBodyHitboxOnAttack && bodyKickDashSpeed > 0f;
 
         if (isCrouchInput)
         {

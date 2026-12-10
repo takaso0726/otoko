@@ -2003,6 +2003,7 @@ MonoBehaviour:
   enableBodyHitboxOnAttack: 1
   bodyHitboxObjectName: body
   bodySpecialDashSpeed: 50.31
+  bodyKickDashSpeed: 20
   throwFrames: 90
   throwAtk: 20
   throwStunFrames: 30
