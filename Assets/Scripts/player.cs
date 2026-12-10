@@ -910,6 +910,8 @@ public class Player : MonoBehaviour
     [SerializeField] Vector3 overheadLabelOffset = Vector3.zero;
     [Tooltip("ONなら、ダウン中（HPが0）は札を出さない。")]
     [SerializeField] bool overheadLabelHideWhileDown = true;
+    [Tooltip("ONなら、Time.timeScaleが0の間（ポーズ画面をtimeScale=0で止めている場合）は札を出さない。ヒットストップ等でtimeScaleを0にする演出があって札がちらつく場合はOFFにして、代わりにSetPauseLockを使う。")]
+    [SerializeField] bool overheadLabelHideWhenTimeScaleZero = true;
     [SerializeField] Color overheadLabel1PColor = new Color(0.15f, 0.45f, 1f, 1f);   // 1P：青
     [SerializeField] Color overheadLabel2PColor = new Color(0.9f, 0.15f, 0.15f, 1f);  // 2P：赤
     [SerializeField] Color overheadLabelCpuColor = new Color(0.5f, 0.5f, 0.5f, 1f);  // CPU：灰
@@ -2257,6 +2259,12 @@ public class Player : MonoBehaviour
     public static bool IsCutInLocked { get; private set; }
     public static void SetCutInLock(bool locked) { IsCutInLocked = locked; }
 
+    // ★追加：ポーズ画面中（頭上の1P／2P／CPU表示を隠すためだけに使う。キャラの動作停止には影響しない）
+    //   GameMNGのポーズメニューは gameMNG.IsPauseMenuOpen で自動検出するので、呼ばなくてよい。
+    //   GameMNG以外で別のポーズ画面を作った場合だけ、開く時に SetPauseLock(true)、閉じる時に SetPauseLock(false) を呼ぶ。
+    public static bool IsPauseLocked { get; private set; }
+    public static void SetPauseLock(bool locked) { IsPauseLocked = locked; }
+
     // 復活演出中、開始演出中、またはカットイン中（＝全員が動けない間）
     public static bool IsActionFrozen => IsRebornFreezing || IsIntroLocked || IsCutInLocked;
 
@@ -3198,6 +3206,9 @@ public class Player : MonoBehaviour
         if (UnityEngine.Event.current.type != UnityEngine.EventType.Repaint) return;
         if (!showOverheadLabel || isResultMode || isDummy) return;
         if (IsCutInLocked) return; // カットイン演出の画像に重ならないようにする
+        if (IsPauseLocked) return; // ポーズ画面に重ならないようにする
+        if (gameMNG != null && gameMNG.IsPauseMenuOpen) return; // GameMNGのポーズメニュー表示中
+        if (overheadLabelHideWhenTimeScaleZero && Time.timeScale <= 0f) return; // timeScale=0方式のポーズ
 
         // 自分（1P／2P、AI操作ならCPU）
         if (!(overheadLabelHideWhileDown && HP <= 0) && AnyBodyRendererVisible(this, ref overheadOwnRenderers))
