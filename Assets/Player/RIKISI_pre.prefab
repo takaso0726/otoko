@@ -1682,7 +1682,7 @@ MonoBehaviour:
   maxHP: 1000
   atk: 10
   Player_status: 0
-  moveSpeed: 3
+  moveSpeed: 6
   turnSpeed: 180
   minMoveSpeedRatio: 0.4
   moveInputThreshold: 0.03
@@ -1723,8 +1723,8 @@ MonoBehaviour:
   missHitEffectData: {fileID: 11400000, guid: 182479a3e4175444d9090102939c91b9, type: 2}
   punchHitEffectData: {fileID: 11400000, guid: 8772ce0eb28849c4abaede33a1153937, type: 2}
   punchAtk: 10
-  punchMissFrames: 31
-  punchHitFrames: 30
+  punchMissFrames: 27
+  punchHitFrames: 26
   punchStunFrames: 5
   punchHitStopFrames: 2
   punchKnockback:
@@ -1747,7 +1747,7 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   punchTiming:
-    startupFrames: 20
+    startupFrames: 5
     activeFrames: 15
   punchMultiHit:
     allowMultiHit: 0

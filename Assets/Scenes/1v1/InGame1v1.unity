@@ -392,11 +392,11 @@ MonoBehaviour:
   characterImageP2: {fileID: 0}
   characterCutIns:
   - characterId: P1
-    spriteP1: {fileID: 0}
+    spriteP1: {fileID: 21300000, guid: 3407ca66426e5de4695d7492512abfc3, type: 3}
     spriteP2: {fileID: 0}
   - characterId: P2
     spriteP1: {fileID: 0}
-    spriteP2: {fileID: 0}
+    spriteP2: {fileID: 21300000, guid: 44eef005d432a0d4889e41d07d467196, type: 3}
   - characterId: RIKISI_pre
     spriteP1: {fileID: 0}
     spriteP2: {fileID: 0}
@@ -2587,8 +2587,8 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  debugPlayer1Character: 0
-  debugPlayer2Character: 2
+  debugPlayer1Character: 3
+  debugPlayer2Character: 4
   debugSpawnKey: 102
   characterPrefabs:
   - characterName: Player1

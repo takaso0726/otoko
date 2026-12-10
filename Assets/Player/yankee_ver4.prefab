@@ -1726,8 +1726,8 @@ MonoBehaviour:
   crouchPunchSe: {fileID: 0}
   kickHitEffectData: {fileID: 11400000, guid: d4c9d40f25fe1244796e06fbb64cc7fc, type: 2}
   kickAtk: 40
-  kickMissFrames: 30
-  kickHitFrames: 30
+  kickMissFrames: 41
+  kickHitFrames: 40
   kickStunFrames: 12
   kickHitStopFrames: 2
   kickKnockback:
@@ -1750,7 +1750,7 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   kickTiming:
-    startupFrames: 10
+    startupFrames: 20
     activeFrames: 20
   kickMultiHit:
     allowMultiHit: 0
