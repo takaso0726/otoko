@@ -2,6 +2,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// メインメニューの制御。
@@ -10,6 +11,9 @@ using UnityEngine.SceneManagement;
 /// </summary>
 public class MainMenuController : MonoBehaviour
 {
+    /// <summary>titleScene が未設定の時に読み込むシーン名。</summary>
+    const string DefaultTitleSceneName = "Title";
+
     public enum MenuAction
     {
         LoadScene,  // scene に指定したシーンへ遷移
@@ -57,10 +61,11 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] QuitConfirmPopup quitPopup;
 
     [Header("戻る（Bボタン／Esc 長押し）")]
-    [Tooltip("Bボタン（またはEsc）で戻る時に、一個前のシーンが記録されていなかった場合（このシーンから直接再生した時など）に使う戻り先シーン。")]
-    [SerializeField] SceneReference backSceneFallback;
+    [Tooltip("Bボタン（またはEsc）長押しで必ず戻るシーン。未設定の場合は「Title」という名前のシーンへ戻る。（Build Settingsへの登録が必要）")]
+    [FormerlySerializedAs("backSceneFallback")]
+    [SerializeField] SceneReference titleScene;
 
-    [Tooltip("Bボタン（またはEsc）をこの秒数だけ押し続けると前のシーンに戻る。")]
+    [Tooltip("Bボタン（またはEsc）をこの秒数だけ押し続けるとタイトルに戻る。")]
     [SerializeField, Min(0.1f)] float backHoldDuration = 1f;
 
     int currentIndex;
@@ -124,7 +129,7 @@ public class MainMenuController : MonoBehaviour
         if (inputLocked) return;
         if (items == null || items.Length == 0) return;
 
-        // Bボタン長押し：一個前のシーンへ戻る（終了確認ポップアップが出ている間は無効）
+        // Bボタン長押し：タイトルへ戻る（終了確認ポップアップが出ている間は無効）
         if (quitPopup != null && quitPopup.gameObject.activeInHierarchy)
         {
             ResetBackHold();
@@ -211,18 +216,12 @@ public class MainMenuController : MonoBehaviour
         return false;
     }
 
-    // 一個前のシーンへ戻る。記録が無ければbackSceneFallbackを使う。
+    // 常にタイトルシーンへ戻る。
     void GoBack()
     {
-        string target = !string.IsNullOrEmpty(SceneHistory.PreviousScenePath)
-            ? SceneHistory.PreviousScenePath
-            : backSceneFallback?.ScenePath;
-
-        if (string.IsNullOrEmpty(target))
-        {
-            Debug.LogWarning("[MainMenuController] 戻り先のシーンがありません（一個前のシーンが未記録で、backSceneFallbackも未設定です）。", this);
-            return;
-        }
+        string target = (titleScene != null && titleScene.IsValid)
+            ? titleScene.ScenePath
+            : DefaultTitleSceneName;
 
         idleShowcase?.NotifyInput();
         inputLocked = true;
