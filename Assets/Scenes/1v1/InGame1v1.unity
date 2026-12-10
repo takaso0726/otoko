@@ -2587,7 +2587,7 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  debugPlayer1Character: 2
+  debugPlayer1Character: 0
   debugPlayer2Character: 2
   debugSpawnKey: 102
   characterPrefabs:
