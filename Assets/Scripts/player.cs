@@ -1320,14 +1320,14 @@ public class Player : MonoBehaviour
           DLog($"[{PlayerName}] 必殺技の前方加速 dir={dashDir.normalized} speed={bodySpecialDashSpeed}");
      }
 
-     // ★追加：力士用。キック（通常／上／下）の発生が終わった（当たり判定がONになった）瞬間に、向いている方向へ1回だけ前進する。
+     // ★追加：力士用。通常キックの発生が終わった（当たり判定がONになった）瞬間に、向いている方向へ1回だけ前進する（上／下キックでは前進しない）。
      //   キックが途中で中断されていた場合（currentStateがキックでない）は、予約を破棄して何もしない。
      void TryFireKickDash()
      {
           if (!pendingKickDash) return;
           pendingKickDash = false;
           if (rb == null) return;
-          if (currentState != PlayerState.Kick && currentState != PlayerState.UpKick && currentState != PlayerState.DownKick) return;
+          if (currentState != PlayerState.Kick) return;
 
           Vector3 dashDir = transform.forward;
           dashDir.y = 0f;
@@ -4500,7 +4500,7 @@ public class Player : MonoBehaviour
         ResetMultiHitCount();           // 多段ヒットカウントを新しい攻撃用にリセット
 
         // ★追加：力士用。キックの発生が終わった瞬間に少し前へ出る（予約だけ行い、実際はTryFireKickDashで加速）
-        pendingKickDash = enableBodyHitboxOnAttack && bodyKickDashSpeed > 0f;
+        pendingKickDash = false; // 通常キック以外（上／下キック）では前進しない。通常キックの分岐内でのみ予約する
 
         if (isCrouchInput)
         {
@@ -4537,6 +4537,8 @@ public class Player : MonoBehaviour
             currentAttackMissFrames = kickMissFrames;
             animator.SetTrigger("Kick");
             SetAttackSe(kickSe);
+            // ★変更：力士用の前進は通常キックのみ。BeginAttackTiming（発生0Fだと内部で即発動）より前に予約する
+            pendingKickDash = enableBodyHitboxOnAttack && bodyKickDashSpeed > 0f;
                BeginAttackTiming(kickHitbox, kickTiming);
 
                // 通常キックの攻撃力（Inspector設定値）を基準に、漢気ゲージ補正を反映する

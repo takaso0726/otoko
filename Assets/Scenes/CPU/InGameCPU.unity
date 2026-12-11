@@ -2257,27 +2257,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   p1: {fileID: 0}
   p2: {fileID: 0}
-  e1: {fileID: 0}
-  P_HPbar: {fileID: 0}
-  E_HPbar: {fileID: 0}
-  autoAssignHPBars: 1
-  hpBarNameKeyword: hp
-  autoSetHPBarMax: 1
   autoAssignKankiGauges: 1
-  autoAssignEnemy: 1
   P1_KankiGaugeCircle1: {fileID: 1448599052}
   P1_KankiGaugeCircle2: {fileID: 0}
   P2_KankiGaugeCircle1: {fileID: 0}
   P2_KankiGaugeCircle2: {fileID: 0}
-  E_KankiGaugeCircle1: {fileID: 0}
-  E_KankiGaugeCircle2: {fileID: 0}
   enableLegacyKankiGaugeBar: 0
   P1_KankiGaugeBar1: {fileID: 0}
   P1_KankiGaugeBar2: {fileID: 0}
   P2_KankiGaugeBar1: {fileID: 0}
   P2_KankiGaugeBar2: {fileID: 0}
-  E_KankiGaugeBar1: {fileID: 0}
-  E_KankiGaugeBar2: {fileID: 0}
   PlayerTransform: {fileID: 0}
   EnemyTransform: {fileID: 0}
   cameraController: {fileID: 330585548}
@@ -2507,9 +2496,9 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6870951646501443446, guid: ec18037fac8e72d4d83ff2e7999b6136, type: 3}
   - {fileID: 7402421456741996747, guid: b7e74d8823895804d9afa4d20b48dddc, type: 3}
-  debugPlayer1Character: 2
+  debugPlayer1Character: 4
   debugCpuCharacter: 1
-  debugDifficulty: 0
+  debugDifficulty: 2
   debugSpawnKey: 102
   characterPrefabs:
   - characterName: Player1
@@ -4956,8 +4945,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CutInEffect
   cutInRoot: {fileID: 1856604401}
-  backgroundImage: {fileID: 1363351935}
-  characterImage: {fileID: 1041700152}
+  backgroundImageP1: {fileID: 1363351935}
+  characterImageP1: {fileID: 1041700152}
+  backgroundImageP2: {fileID: 0}
+  characterImageP2: {fileID: 0}
   characterCutIns:
   - characterId: P1
     spriteP1: {fileID: 0}
@@ -5013,13 +5004,19 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  bgRevealDirection: {x: 1, y: -1}
+  bgRevealDirectionP1: {x: 1, y: -1}
+  bgRevealDirectionP2: {x: -1, y: -1}
   flipBackgroundForP2: 1
   characterDelay: 0
   characterSpeed: 200
+  characterRevealDirectionP1: {x: 1, y: 0}
+  characterRevealDirectionP2: {x: -1, y: 0}
   flipCharacterForP2: 1
   useNativeSize: 0
   useUnscaledTime: 1
+  alwaysOnTop: 1
+  frontSortingOrder: 32767
+  debugLog: 1
 --- !u!1 &1487192487
 GameObject:
   m_ObjectHideFlags: 0

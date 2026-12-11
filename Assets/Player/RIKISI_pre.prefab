@@ -1870,8 +1870,8 @@ MonoBehaviour:
   crouchPunchSe: {fileID: 0}
   kickHitEffectData: {fileID: 11400000, guid: d4c9d40f25fe1244796e06fbb64cc7fc, type: 2}
   kickAtk: 60
-  kickMissFrames: 31
-  kickHitFrames: 30
+  kickMissFrames: 51
+  kickHitFrames: 50
   kickStunFrames: 12
   kickHitStopFrames: 2
   kickKnockback:
@@ -1895,7 +1895,7 @@ MonoBehaviour:
     leftFoot: 0
   kickTiming:
     startupFrames: 17
-    activeFrames: 10
+    activeFrames: 15
   kickMultiHit:
     allowMultiHit: 0
     maxHitCount: 1
@@ -2103,12 +2103,12 @@ MonoBehaviour:
   mashWithAnyButton: 0
   mashThresholdStep: 7
   mashHitEffectData: {fileID: 11400000, guid: de286e7f5553bf1418b0df8c98938742, type: 2}
-  rebornChargeEffectPrefab: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
-  rebornChargeEffectPrefab_Ground: {fileID: 8309040845925778830, guid: e0a6109665660664d90c00be28b6fcc0, type: 3}
-  rebornChargeEffectOffset: {x: 0, y: 2, z: 0.22}
+  rebornChargeEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
+  rebornChargeEffectPrefab_Ground: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
+  rebornChargeEffectOffset: {x: 0, y: 1, z: 0}
   rebornChargeGroundY: 0.25
-  rebornChargeScaleMin: 0.05
-  rebornChargeScaleMax: 0.5
+  rebornChargeScaleMin: 0.3
+  rebornChargeScaleMax: 5
   rebornChargeScaleCurve:
     serializedVersion: 2
     m_Curve:
@@ -2133,10 +2133,10 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  rebornChargeEffectLifetime: 0.5
-  rebornFinalEffectPrefab: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
-  rebornFinalEffectPrefab_Ground: {fileID: 8309040845925778830, guid: e0a6109665660664d90c00be28b6fcc0, type: 3}
-  rebornFinalEffectScale: 1
+  rebornChargeEffectLifetime: 1.5
+  rebornFinalEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
+  rebornFinalEffectPrefab_Ground: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
+  rebornFinalEffectScale: 10
   rebornFinalEffectLifetime: 3
   downStartTrigger: Down-start
   downBoolParam: Down
