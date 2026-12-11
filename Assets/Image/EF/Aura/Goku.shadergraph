@@ -341,7 +341,7 @@
     "m_Hidden": false,
     "m_ShaderOutputName": "LengthScale",
     "m_StageCapability": 3,
-    "m_Value": 1.0,
+    "m_Value": 0.75,
     "m_DefaultValue": 1.0,
     "m_Labels": [],
     "m_LiteralMode": false
@@ -947,7 +947,7 @@
     "m_Hidden": false,
     "m_ShaderOutputName": "RadialScale",
     "m_StageCapability": 3,
-    "m_Value": 1.0,
+    "m_Value": 0.75,
     "m_DefaultValue": 1.0,
     "m_Labels": [],
     "m_LiteralMode": false
@@ -1352,10 +1352,10 @@
         "m_Expanded": true,
         "m_Position": {
             "serializedVersion": "2",
-            "x": -602.0,
-            "y": -80.00003051757813,
-            "width": 120.9998779296875,
-            "height": 34.000030517578128
+            "x": -599.9999389648438,
+            "y": -80.0,
+            "width": 120.99993896484375,
+            "height": 33.99999237060547
         }
     },
     "m_Slots": [
@@ -1790,10 +1790,10 @@
         "m_Expanded": true,
         "m_Position": {
             "serializedVersion": "2",
-            "x": -1384.8887939453125,
-            "y": 295.11114501953127,
+            "x": -1373.0001220703125,
+            "y": 292.0000305175781,
             "width": 208.0,
-            "height": 350.0
+            "height": 350.0000305175781
         }
     },
     "m_Slots": [
@@ -1879,8 +1879,8 @@
     "m_ShaderOutputName": "Center",
     "m_StageCapability": 3,
     "m_Value": {
-        "x": 0.5,
-        "y": 0.5
+        "x": 0.6000000238418579,
+        "y": 0.6000000238418579
     },
     "m_DefaultValue": {
         "x": 0.5,

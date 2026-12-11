@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 96973161350190480}
   - component: {fileID: 7356197107658621542}
   - component: {fileID: 3352630436916204811}
-  m_Layer: 0
+  m_Layer: 14
   m_Name: GokuAura
   m_TagString: Untagged
   m_Icon: {fileID: 0}
