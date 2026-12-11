@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 48bd0af8e89574b47a4c8bbea681f54b
+guid: cfe6761cf4f2caf439cbf8c3f22b452a
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
@@ -31,11 +31,11 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: Kick
+      name: Down
       takeName: Take 001
       internalID: 1827226128182048838
-      firstFrame: 0
-      lastFrame: 60
+      firstFrame: 55
+      lastFrame: 55
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

@@ -2107,12 +2107,12 @@ MonoBehaviour:
   mashWithAnyButton: 0
   mashThresholdStep: 7
   mashHitEffectData: {fileID: 11400000, guid: 99debc3a56df75648b48c42066c82a73, type: 2}
-  rebornChargeEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
-  rebornChargeEffectPrefab_Ground: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
-  rebornChargeEffectOffset: {x: 0, y: 1, z: 0}
+  rebornChargeEffectPrefab: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
+  rebornChargeEffectPrefab_Ground: {fileID: 8309040845925778830, guid: e0a6109665660664d90c00be28b6fcc0, type: 3}
+  rebornChargeEffectOffset: {x: 0, y: 2, z: 0.22}
   rebornChargeGroundY: 0.25
-  rebornChargeScaleMin: 0.3
-  rebornChargeScaleMax: 5
+  rebornChargeScaleMin: 0.05
+  rebornChargeScaleMax: 0.5
   rebornChargeScaleCurve:
     serializedVersion: 2
     m_Curve:
@@ -2137,10 +2137,10 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  rebornChargeEffectLifetime: 1.5
-  rebornFinalEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
-  rebornFinalEffectPrefab_Ground: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
-  rebornFinalEffectScale: 10
+  rebornChargeEffectLifetime: 0.5
+  rebornFinalEffectPrefab: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
+  rebornFinalEffectPrefab_Ground: {fileID: 8309040845925778830, guid: e0a6109665660664d90c00be28b6fcc0, type: 3}
+  rebornFinalEffectScale: 1
   rebornFinalEffectLifetime: 3
   downStartTrigger: Down-start
   downBoolParam: Down
