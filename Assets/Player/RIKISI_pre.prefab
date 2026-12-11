@@ -2101,7 +2101,7 @@ MonoBehaviour:
   rebornHpRatio: 0.5
   mashThresholdBase: 10
   mashWithAnyButton: 0
-  mashThresholdStep: 7
+  mashThresholdStep: 8
   mashHitEffectData: {fileID: 11400000, guid: de286e7f5553bf1418b0df8c98938742, type: 2}
   rebornChargeEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
   rebornChargeEffectPrefab_Ground: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
