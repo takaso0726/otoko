@@ -122,6 +122,11 @@ public class DualPlayerDeviceAssigner : MonoBehaviour
     // Player側に残ったまま動き続けてしまうため、コンポーネントごと無効化して確実に止める。
     void ConfigureSlot(PlayerInput input, InputDevice device)
     {
+        // PlayerInputが未設定(null)の場合は何もしない。
+        // （Dictionaryのキーにnullを渡すとArgumentNullExceptionになるため）
+        // P1/P2をシーンに置かず、実行時にプレハブから生成する構成の時などに該当する。
+        if (input == null) return;
+
         if (lastConfiguredDevice.TryGetValue(input, out var previous) && previous == device)
         {
             return; // 前回と同じ割り当てなら何もしない

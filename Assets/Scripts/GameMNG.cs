@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -20,51 +20,26 @@ public class GameMNG : MonoBehaviour
     //=======================================================================
     public Player p1;   // プレイヤー1
     public Player p2;   // プレイヤー2
-    public Enemy e1;   // 敵1
 
     //=======================================================================
-    //【UI】HPバー・男気ゲージのバー（現在は２本しか対応していない。）
+    //【UI】男気ゲージ
     //=======================================================================
-    [Header("HPゲージ表示（プレイヤー2本文or敵、プレイヤー1本ずつ文）")]
-    public Slider P_HPbar;          // 1人目のHPゲージ
-    public Slider E_HPbar;          // 2人目/敵のHPゲージ
-
-    // ★追加：HPバーの自動アサイン（SetPlayers呼び出し時＝キャラ生成直後に実行）
-    //   P_HPbar / E_HPbar がInspectorで未設定なら、シーン内のSliderから自動で探して設定する。
-    //   既にアサイン済みのものは変更しない。
-    [Header("HPバーの自動アサイン（キャラ生成時）")]
-    [Tooltip("ONにすると、P_HPbar/E_HPbarが未設定の場合にシーンから自動で探してアサインします。")]
-    public bool autoAssignHPBars = true;
-    [Tooltip("HPバーのSliderを探す時の名前キーワード（大文字小文字は無視）。この文字を名前に含むSliderが候補になります。")]
-    public string hpBarNameKeyword = "hp";
-    [Tooltip("ONにすると、HPバーのmin=0 / max=生成したプレイヤーのmaxHP に自動で合わせます。")]
-    public bool autoSetHPBarMax = true;
-
     // ★追加：漢気ゲージ(KankiGaugeCircle)の自動アサイン（SetPlayers呼び出し時＝キャラ生成直後に実行）
     //   P1/P2用の4本のうち未設定のものを、シーン内のKankiGaugeCircleから自動で探して設定する。
-    //   既にアサイン済みのものは変更しない。敵用（E_KankiGaugeCircle）は対象外。
+    //   既にアサイン済みのものは変更しない。
     [Header("漢気ゲージ（円形）の自動アサイン（キャラ生成時）")]
     [Tooltip("ONにすると、P1/P2のKankiGaugeCircleが未設定の場合にシーンから自動で探してアサインします。")]
     public bool autoAssignKankiGauges = true;
 
-    // ★追加：敵（Enemy）の自動アサイン（Start時／SetEnemy呼び出し時に実行）
-    //   e1（Enemy）・E_HPbar・E_KankiGaugeCircle1/2 のうち未設定のものを、シーンから自動で探して設定する。
-    //   既にアサイン済みのものは変更しない。対人戦などシーンにEnemyがいない場合は何もしない。
-    [Header("敵（Enemy）の自動アサイン")]
-    [Tooltip("ONにすると、e1（Enemy）と、敵用のHPバー・漢気ゲージが未設定の場合にシーンから自動で探してアサインします。")]
-    public bool autoAssignEnemy = true;
-
     // ★変更：バー式Sliderから円形ゲージ(KankiGaugeCircle)へ変更。
     //   各フィールドにはHierarchy上のKankiGaugeCircle_XXXオブジェクト（FrameImage/ArcImage/MaxImageを
     //   持つGameObject）をアサインすること。値の受け渡しは.value=ではなく.SetRatio()経由になる。
-    // ★修正：P1/P2も漢気ゲージは2本分あるため、Enemyと同様に1本目・2本目の両方を用意する。
-    [Header("漢気ゲージ表示(円形・P1/P2/敵、いずれも2本分)")]
+    // ★修正：P1/P2も漢気ゲージは2本分あるため、1本目・2本目の両方を用意する。
+    [Header("漢気ゲージ表示(円形・P1/P2、いずれも2本分)")]
     public KankiGaugeCircle P1_KankiGaugeCircle1; // player1の漢気ゲージ1本目
     public KankiGaugeCircle P1_KankiGaugeCircle2; // player1の漢気ゲージ2本目
     public KankiGaugeCircle P2_KankiGaugeCircle1; // player2の漢気ゲージ1本目
     public KankiGaugeCircle P2_KankiGaugeCircle2; // player2の漢気ゲージ2本目
-    public KankiGaugeCircle E_KankiGaugeCircle1;  // 敵の漢気ゲージ1本目
-    public KankiGaugeCircle E_KankiGaugeCircle2;  // 敵の漢気ゲージ2本目
 
     // ★追加：旧バー式（Slider）ゲージとの互換用。
     //   円形ゲージへ移行済みだが、デバッグ比較や旧UIを残したいシーン用に、
@@ -78,8 +53,6 @@ public class GameMNG : MonoBehaviour
     public Slider P1_KankiGaugeBar2; // player1の漢気ゲージ2本目（旧）
     public Slider P2_KankiGaugeBar1; // player2の漢気ゲージ1本目（旧）
     public Slider P2_KankiGaugeBar2; // player2の漢気ゲージ2本目（旧）
-    public Slider E_KankiGaugeBar1;  // 敵の漢気ゲージ1本目（旧）
-    public Slider E_KankiGaugeBar2;  // 敵の漢気ゲージ2本目（旧）
 
     //=======================================================================
     // カメラ
@@ -222,22 +195,14 @@ public class GameMNG : MonoBehaviour
         currentScene = SceneManager.GetActiveScene().name;
         Debug.Log("現在のシーン名: " + currentScene);
 
-        // ★追加：敵（Enemy）と、敵用のHPバー・漢気ゲージを自動でアサインする
-        AutoAssignEnemy();
-
         // シーン名に応じて表示/非表示を切り替え
         switch (currentScene)
         {
             case "InGame":
-                // HPバーを現在出ているキャラクターに設定する
-                if (E_HPbar != null && e1 != null) E_HPbar.value = e1.HP;
                 break;
             case "InGameCPU":
             case "InGame1v1":
             case "TrainingRoom": // ★追加：トレーニングルームも対人戦と同じ初期化（2P=Live・対戦結果リセット）
-                // HPバーを現在出ているキャラクターに設定する
-                if (E_HPbar != null && p2 != null) E_HPbar.value = p2.HP;
-
                 // プレイヤーのステータスをLiveにする
                 player2Status = Player.Status.Live;
 
@@ -247,14 +212,11 @@ public class GameMNG : MonoBehaviour
                 break;
         }
 
-        // HPバーを現在出ているキャラクターに設定する
-        if (P_HPbar != null && p1 != null) P_HPbar.value = p1.HP;
-
         // プレイヤーのステータスをLiveにする
         player1Status = Player.Status.Live;
 
         // 漢気ゲージUIの初期化(0本分の状態から開始)
-        Enemy_UpdateKankiGauge();
+        Player_UpdateKankiGauge();
 
         // プレイヤーの状態経過時間タイマー
         playerChangeTimer = 0.0f;
@@ -631,53 +593,16 @@ public class GameMNG : MonoBehaviour
     // UI更新処理
     //=======================================================================
 
-    // プレイヤーのHPを表示
+    // プレイヤーのHP減少を通知する（HPゲージの表示は廃止）
     public void Player_ReduceHP(int hp, string PlayerName)
     {
         // ★追加：外部へ「攻撃が当たってHPが減った」ことを通知
         OnPlayerHpReduced?.Invoke(PlayerName, hp);
-
-        if (PlayerName == "P1") P1_ReduceHP(hp);
-        if (PlayerName == "P2") P2_ReduceHP(hp);
     }
 
-    // p1側のHPの表示を更新する
-    public void P1_ReduceHP(int hp)
-    {
-        if (P_HPbar == null || p1 == null)
-        {
-            Debug.LogError("GameMNGのP_HPbarまたはp1がInspectorで未設定です。");
-            return;
-        }
-        P_HPbar.value = p1.HP;
-    }
-
-    // p2側のHPの表示を更新する
-    public void P2_ReduceHP(int hp)
-    {
-        if (E_HPbar == null || p2 == null)
-        {
-            Debug.LogError("GameMNGのE_HPbarまたはp2がInspectorで未設定です。");
-            return;
-        }
-        E_HPbar.value = p2.HP;
-    }
-
-    // エネミー側のHPを表示する
-    public void Enemy_ReduceHP(int hp)
-    {
-        if (E_HPbar == null)
-        {
-            Debug.LogError("GameMNGのE_HPbarがInspectorで未設定です。HPバーのSliderをアサインしてください。");
-            return;
-        }
-        if (e1 == null)
-        {
-            Debug.LogError("GameMNGのe1（Enemy）がInspectorで未設定です。Enemyオブジェクトをアサインしてください。");
-            return;
-        }
-        E_HPbar.value = e1.HP;
-    }
+    // ※HPゲージ(Slider)は廃止。互換のため空のメソッドだけ残している（他スクリプトからの呼び出し用）
+    public void P1_ReduceHP(int hp) { }
+    public void P2_ReduceHP(int hp) { }
 
     // ★追加：円形ゲージへ充填率を反映し、同じオブジェクトに炎アニメ(KankiGaugeFlameAnimator)が
     //   付いていれば、そちらにも充填率を渡す（マックスになった瞬間に炎が点火する）。
@@ -689,37 +614,9 @@ public class GameMNG : MonoBehaviour
         if (circle.TryGetComponent(out KankiGaugeFlameAnimator flame)) flame.SetRatio(ratio);
     }
 
-    // エネミー側の漢気ゲージ(2本分)を表示更新する
-    // Enemy.csのAddKankiGauge/ReduceKankiGaugeが呼ばれた際に呼び出される想定
-    public void Enemy_UpdateKankiGauge()
-    {
-        if (e1 == null)
-        {
-            Debug.LogError("GameMNGのe1（Enemy）がInspectorで未設定です。Enemyオブジェクトをアサインしてください。");
-            return;
-        }
-        if (E_KankiGaugeCircle1 == null || E_KankiGaugeCircle2 == null)
-        {
-            Debug.LogError("GameMNGのE_KankiGaugeCircle1またはE_KankiGaugeCircle2がInspectorで未設定です。漢気ゲージ用のKankiGaugeCircleをアサインしてください。");
-            return;
-        }
-        // 1本目・2本目それぞれの充填率(0〜1)を円形ゲージへ反映
-        ApplyKankiRatio(E_KankiGaugeCircle1, e1.GetGaugeFillRatio(0));
-        ApplyKankiRatio(E_KankiGaugeCircle2, e1.GetGaugeFillRatio(1));
-
-        // ★追加：Inspectorのスイッチ(enableLegacyKankiGaugeBar)がONの時だけ、
-        //   旧バー式ゲージ(Slider)も同時に更新する。Sliderが未アサインでもエラーにはせずスキップする。
-        if (enableLegacyKankiGaugeBar)
-        {
-            if (E_KankiGaugeBar1 != null) E_KankiGaugeBar1.value = e1.GetGaugeFillRatio(0);
-            if (E_KankiGaugeBar2 != null) E_KankiGaugeBar2.value = e1.GetGaugeFillRatio(1);
-        }
-    }
-
     // プレイヤー側(1P・2P)の漢気ゲージ(2本分ずつ)を表示更新する
     // Player.csのAddKankiGauge/ReduceKankiGaugeが呼ばれた際に呼び出される想定。
     // p1・p2のどちらが呼び出した場合でも、両方のゲージをまとめて最新値に更新する
-    // （Enemy_UpdateKankiGauge()と同じ設計）。
     public void Player_UpdateKankiGauge()
     {
         if (p1 != null)
@@ -753,9 +650,9 @@ public class GameMNG : MonoBehaviour
     // ★追加：GameInputManagerなどから、実行時に生成したP1/P2（プレハブ）とカメラを登録するための公開メソッド。
     //   プレハブはシーン上のオブジェクトを参照できないため、p1/p2をInspectorで設定していても
     //   生成されたプレイヤーとは別物になる。生成後にこのメソッドで差し替え、
-    //   HPバー・漢気ゲージの表示を生成したプレイヤーの現在値に合わせ直す。
+    //   漢気ゲージの表示を生成したプレイヤーの現在値に合わせ直す。
     //   ・null を渡した引数は、既存の設定を変更しない。
-    //   ・HPバー/漢気ゲージのUI自体（Slider/KankiGaugeCircle）はシーン上のものをそのまま使う。
+    //   ・漢気ゲージのUI自体（Slider/KankiGaugeCircle）はシーン上のものをそのまま使う。
     public void SetPlayers(Player player1, Player player2, FightingCameraController camera = null)
     {
         if (player1 != null)
@@ -770,98 +667,11 @@ public class GameMNG : MonoBehaviour
         }
         if (camera != null) cameraController = camera;
 
-        // ★追加：HPバーが未設定なら自動でアサインする
-        AutoAssignHPBars();
-
-        // HPバーを、生成したプレイヤーの最大HP・現在HPに合わせる
-        SyncHpBar(P_HPbar, p1);
-        SyncHpBar(E_HPbar, p2);
-
         // ★追加：漢気ゲージ(円形)が未設定なら自動でアサインする
         AutoAssignKankiGauges();
 
         // 漢気ゲージ(円形)を、生成したプレイヤーの現在値に合わせる
         Player_UpdateKankiGauge();
-    }
-
-    // ★追加：HPバーのSliderの範囲と現在値を、プレイヤーのmaxHP・HPに合わせる
-    void SyncHpBar(Slider bar, Player player)
-    {
-        if (bar == null || player == null) return;
-        if (autoSetHPBarMax && player.maxHP > 0)
-        {
-            bar.minValue = 0;
-            bar.maxValue = player.maxHP;
-        }
-        bar.value = player.HP;
-    }
-
-    // ★追加：P_HPbar / E_HPbar が未設定なら、シーン内のSliderから自動で探してアサインする。
-    //   1) 名前にhpBarNameKeyword（既定："hp"）を含むSliderを候補にする（漢気ゲージ用のSliderは除外）
-    //   2) 名前に "P1"/"1P" を含む候補 → P_HPbar、"P2"/"2P" を含む候補 → E_HPbar
-    //   3) まだ空いていれば、残りの候補を画面の左右の位置で振り分ける（左 → P_HPbar、右 → E_HPbar）
-    void AutoAssignHPBars()
-    {
-        if (!autoAssignHPBars) return;
-        if (P_HPbar != null && E_HPbar != null) return;
-
-        string keyword = string.IsNullOrEmpty(hpBarNameKeyword) ? "hp" : hpBarNameKeyword.ToLowerInvariant();
-
-        var candidates = new List<Slider>();
-        foreach (var slider in FindObjectsByType<Slider>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (slider == P_HPbar || slider == E_HPbar) continue;
-            if (IsLegacyKankiBar(slider)) continue;
-            if (slider.name.ToLowerInvariant().Contains(keyword)) candidates.Add(slider);
-        }
-
-        // 2) 名前のヒントで振り分け
-        for (int i = candidates.Count - 1; i >= 0; i--)
-        {
-            string n = candidates[i].name;
-            if (P_HPbar == null && HasPlayerHint(n, 1))
-            {
-                P_HPbar = candidates[i];
-                candidates.RemoveAt(i);
-            }
-            else if (E_HPbar == null && (HasPlayerHint(n, 2) || HasEnemyHint(n)))
-            {
-                E_HPbar = candidates[i];
-                candidates.RemoveAt(i);
-            }
-        }
-
-        // 3) 残りは画面上の左右の位置で振り分ける
-        candidates.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
-        if (P_HPbar == null && candidates.Count > 0)
-        {
-            P_HPbar = candidates[0];
-            candidates.RemoveAt(0);
-        }
-        if (E_HPbar == null && candidates.Count > 0)
-        {
-            E_HPbar = candidates[candidates.Count - 1];
-            candidates.RemoveAt(candidates.Count - 1);
-        }
-
-        if (P_HPbar == null || E_HPbar == null)
-        {
-            Debug.LogWarning($"[GameMNG] HPバーを自動で見つけられませんでした（P_HPbar={(P_HPbar != null ? P_HPbar.name : "null")} / " +
-                             $"E_HPbar={(E_HPbar != null ? E_HPbar.name : "null")}）。" +
-                             $"名前に'{keyword}'を含むSliderを置くか、Inspectorで直接アサインしてください。");
-        }
-        else
-        {
-            Debug.Log($"[GameMNG] HPバーを自動アサイン：P_HPbar={P_HPbar.name} / E_HPbar={E_HPbar.name}");
-        }
-    }
-
-    // 旧バー式の漢気ゲージ用Sliderかどうか（HPバーの自動探索から除外するため）
-    bool IsLegacyKankiBar(Slider s)
-    {
-        return s == P1_KankiGaugeBar1 || s == P1_KankiGaugeBar2
-            || s == P2_KankiGaugeBar1 || s == P2_KankiGaugeBar2
-            || s == E_KankiGaugeBar1 || s == E_KankiGaugeBar2;
     }
 
     // ★追加：P1/P2の漢気ゲージ(KankiGaugeCircle)のうち未設定のものを、シーンから自動でアサインする。
@@ -889,7 +699,7 @@ public class GameMNG : MonoBehaviour
             string path = GetHierarchyPath(circle.transform);
             bool isP1 = HasPlayerHint(path, 1);
             bool isP2 = HasPlayerHint(path, 2);
-            if (!isP1 && !isP2 && HasEnemyHint(path)) continue; // 敵用は AutoAssignEnemy 側で扱う
+            if (!isP1 && !isP2 && HasEnemyHint(path)) continue; // 敵用の名前のものはP1/P2に割り当てない
 
             if (isP1 && !isP2) p1Group.Add(circle);
             else if (isP2 && !isP1) p2Group.Add(circle);
@@ -939,8 +749,7 @@ public class GameMNG : MonoBehaviour
     bool IsAssignedKankiCircle(KankiGaugeCircle c)
     {
         return c == P1_KankiGaugeCircle1 || c == P1_KankiGaugeCircle2
-            || c == P2_KankiGaugeCircle1 || c == P2_KankiGaugeCircle2
-            || c == E_KankiGaugeCircle1 || c == E_KankiGaugeCircle2;
+            || c == P2_KankiGaugeCircle1 || c == P2_KankiGaugeCircle2;
     }
 
     // ルートから自分までの名前をつないだ文字列。親の名前（例：P1_UI）も振り分けのヒントにする
@@ -967,72 +776,7 @@ public class GameMNG : MonoBehaviour
         return Regex.IsMatch(text, pattern);
     }
 
-    // ★追加：外部（Enemyを生成するスクリプト等）から、生成したEnemyを登録するための公開メソッド。
-    //   e1を差し替えたうえで、敵用のHPバー・漢気ゲージも自動アサインし、表示を現在値に合わせる。
-    public void SetEnemy(Enemy enemy)
-    {
-        if (enemy != null)
-        {
-            e1 = enemy;
-            EnemyTransform = enemy.transform; // プレイヤー敗北＝敵勝利時のズーム対象
-        }
-        AutoAssignEnemy();
-        if (e1 != null)
-        {
-            if (E_HPbar != null) E_HPbar.value = e1.HP;
-            Enemy_UpdateKankiGauge();
-        }
-    }
-
-    // ★追加：敵（Enemy）まわりの未設定項目を自動でアサインする。
-    //   1) e1（Enemy）が未設定なら、シーン内のEnemyを探して設定する（見つからなければ何もしない）
-    //   2) Enemyがいる場合のみ、E_HPbar（名前に Enemy / E_ を含むSlider）・
-    //      E_KankiGaugeCircle1/2（自分か親の名前に Enemy / E_ を含むもの。名前の昇順で1本目・2本目）を探す
-    void AutoAssignEnemy()
-    {
-        if (!autoAssignEnemy) return;
-
-        if (e1 == null)
-        {
-            Enemy found = FindAnyObjectByType<Enemy>(FindObjectsInactive.Include);
-            if (found != null)
-            {
-                e1 = found;
-                if (EnemyTransform == null) EnemyTransform = found.transform;
-                Debug.Log($"[GameMNG] Enemyを自動アサイン：e1={found.name}");
-            }
-        }
-
-        // シーンにEnemyがいない（対人戦など）なら、敵用UIの探索はしない
-        if (e1 == null) return;
-
-        // 敵用のHPバー（P_HPbar/E_HPbarの自動アサインと同じ処理。名前に Enemy / E_ を含むものがE_HPbarになる）
-        AutoAssignHPBars();
-
-        // 敵用の漢気ゲージ
-        if (E_KankiGaugeCircle1 != null && E_KankiGaugeCircle2 != null) return;
-
-        var group = new List<KankiGaugeCircle>();
-        foreach (var circle in FindObjectsByType<KankiGaugeCircle>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-        {
-            if (IsAssignedKankiCircle(circle)) continue;
-
-            string path = GetHierarchyPath(circle.transform);
-            if (HasEnemyHint(path) && !HasPlayerHint(path, 1) && !HasPlayerHint(path, 2)) group.Add(circle);
-        }
-        group.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-
-        AssignNextKankiCircle(ref E_KankiGaugeCircle1, group);
-        AssignNextKankiCircle(ref E_KankiGaugeCircle2, group);
-
-        if (E_KankiGaugeCircle1 == null || E_KankiGaugeCircle2 == null)
-        {
-            Debug.LogWarning("[GameMNG] 敵用の漢気ゲージ(KankiGaugeCircle)を一部自動で見つけられませんでした。" +
-                             "名前（または親の名前）に Enemy または E_ を含めるか、Inspectorで直接アサインしてください。");
-        }
-    }
-
-    // 名前の中に「敵の目印（Enemy / E_ ）」があるか。"Slider_Enemy" "E_HPbar" などが該当。
+    // 名前の中に「敵の目印（Enemy / E_ ）」があるか。"Slider_Enemy" "E_Kanki" などが該当。
     static bool HasEnemyHint(string text)
     {
         if (string.IsNullOrEmpty(text)) return false;

@@ -2396,27 +2396,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   p1: {fileID: 0}
   p2: {fileID: 0}
-  e1: {fileID: 0}
-  P_HPbar: {fileID: 0}
-  E_HPbar: {fileID: 0}
-  autoAssignHPBars: 1
-  hpBarNameKeyword: hp
-  autoSetHPBarMax: 1
   autoAssignKankiGauges: 1
-  autoAssignEnemy: 1
   P1_KankiGaugeCircle1: {fileID: 1448599052}
   P1_KankiGaugeCircle2: {fileID: 0}
   P2_KankiGaugeCircle1: {fileID: 0}
   P2_KankiGaugeCircle2: {fileID: 0}
-  E_KankiGaugeCircle1: {fileID: 0}
-  E_KankiGaugeCircle2: {fileID: 0}
   enableLegacyKankiGaugeBar: 0
   P1_KankiGaugeBar1: {fileID: 0}
   P1_KankiGaugeBar2: {fileID: 0}
   P2_KankiGaugeBar1: {fileID: 0}
   P2_KankiGaugeBar2: {fileID: 0}
-  E_KankiGaugeBar1: {fileID: 0}
-  E_KankiGaugeBar2: {fileID: 0}
   PlayerTransform: {fileID: 0}
   EnemyTransform: {fileID: 0}
   cameraController: {fileID: 330585548}

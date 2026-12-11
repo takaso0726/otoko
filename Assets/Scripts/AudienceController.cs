@@ -16,7 +16,7 @@ using UnityEngine;
 //     ・GameMNG.OnPlayerHpReduced
 //       （GameMNG.cs側にのみ追加したイベント。Player_ReduceHP(hp, PlayerName)は
 //        Player.cs側が元々呼んでいた既存メソッドで、そちらは変更していません）
-//     ・Player.transform.position / Player.enemyPlayer / Player.enemy
+//     ・Player.transform.position / Player.enemyPlayer
 //       （すべてPlayer.cs既存のpublicメンバー。変更なし）
 //
 // ★「後ろに下がり続けている（Retreat）」の検知について：
@@ -27,7 +27,7 @@ using UnityEngine;
 //   本スクリプトでは同じ考え方を、Player.cs既存のpublicメンバーだけを使って
 //   このスクリプト側で毎フレーム独自に再計算しています：
 //     1. targetPlayers[i].transform.position の前フレームからの差分で「今の移動方向」を求める
-//     2. targetPlayers[i].enemyPlayer（対人戦）または .enemy（対CPU戦）のtransform.positionから
+//     2. targetPlayers[i].enemyPlayerのtransform.positionから
 //        「相手への方向」を求める
 //     3. 両者の内積が負＝後退中とみなし、retreatDetectionDuration秒以上連続したら
 //        AudienceSituation.Retreatを発火する
@@ -66,7 +66,7 @@ using UnityEngine;
 //      （こちらもキャラごとに独立した間隔でランダム発火する）。
 //   5. Priority Situations で、他の反応中でも取りこぼしたくない状況
 //      （仁王立ち成功＝GuardBlock/GuardBlockBig、攻撃ヒット＝AttackHit）を登録する。
-//   6. Retreat（後ろに下がり続け）の検知は、対戦相手（enemyPlayer/enemy）が
+//   6. Retreat（後ろに下がり続け）の検知は、対戦相手（enemyPlayer）が
 //      設定されていれば自動的に動作する。発火までの連続後退秒数は
 //      Retreat Detection Duration、ノイズ除去用の最低速度はRetreat Min Speedで調整できる。
 //
@@ -930,14 +930,13 @@ public class AudienceController : MonoBehaviour
         retreatCooldownTimers[index] = retreatRetriggerCooldown;
     }
 
-    // 対人戦(enemyPlayer)／対CPU戦(enemy)どちらの場合でも、相手のTransformを取得する。
+    // 対戦相手(enemyPlayer)のTransformを取得する。
     // Player.cs側にある同名ロジック(private)と同じ考え方だが、
-    // enemyPlayer/enemyはどちらもPlayer.cs既存のpublicフィールドなので、
+    // enemyPlayerはPlayer.cs既存のpublicフィールドなので、
     // Player.csを変更せずこのスクリプト側だけで参照できる。
     Transform GetOpponentTransform(Player p)
     {
         if (p.enemyPlayer != null) return p.enemyPlayer.transform;
-        if (p.enemy != null) return p.enemy.transform;
         return null;
     }
 

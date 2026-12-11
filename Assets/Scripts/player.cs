@@ -91,7 +91,6 @@ public class Player : MonoBehaviour
     public string PLayerTagName;
 
     [Header("【基本】参照（敵・Animator・カメラ）")]
-    public Enemy enemy;                              // 対戦相手（敵）
     public Player enemyPlayer;
     public Animator animator;                         // プレイヤーのAnimator
     public FightingCameraController fightingCamera;   // 演出用カメラ
@@ -704,8 +703,6 @@ public class Player : MonoBehaviour
     [SerializeField] string airHitStateHeavy = "AirHitHeavy";
 
     [Header("【被弾】被弾時の設定（強さ・エフェクト）")]
-    [Tooltip("CPU(Enemy)の攻撃を受けた時に使う強さ。Enemy.csには強さの設定が無いため、一律でこの強さとして扱う。")]
-    [SerializeField] AttackStrength enemyAttackStrength = AttackStrength.Medium;
     [Tooltip("被弾した時の擬音を、攻撃したキャラ／被弾したキャラのどちらの向きの反対側に出すか。")]
     [SerializeField] HitEffectFacingBasis hitEffectFacingBasis = HitEffectFacingBasis.Attacker;
     public ParticleSystem Hit_particle;      // ヒット時用のパーティクル
@@ -900,7 +897,6 @@ public class Player : MonoBehaviour
     //-----------------------------------------------------
     // ★追加：頭上のプレイヤー表示（1P／2P／CPU）
     //   キャラクターの頭上に「1P」（青）「2P」（赤）「CPU」（灰）の札を表示する。
-    //   ・CPU戦（enemyが設定されている時）は、相手のEnemyの頭上にも「CPU」を表示する。
     //   ・PlayerCPU等でAI操作されているPlayerも「CPU」になる。
     //   ・ダウン中／キャラが非表示の間（復活演出で相手を隠している時など）／カットイン中／リザルト画面／ダミーでは出さない。
     //-----------------------------------------------------
@@ -1434,9 +1430,6 @@ public class Player : MonoBehaviour
     // スポーン位置（Startで記録する開始時のワールド座標）
     Vector3 spawnPosition;
     bool hasSpawnPosition;
-    // CPU(Enemy)が相手の場合の、Enemyのスポーン位置（Enemy.csを変更せずに済むよう、Player側で記録しておく）
-    Vector3 enemySpawnPosition;
-    bool hasEnemySpawnPosition;
 
     bool downWasDual;                                                                   // 今回のダウン中に、一度でも同時ダウン（両者HP0）になったか
     readonly System.Collections.Generic.List<UnityEngine.Renderer> hiddenOpponentRenderers
@@ -1776,7 +1769,7 @@ public class Player : MonoBehaviour
     void ResolveOpponentIfMissing()
     {
         // UnityのObjectの==は、破棄済み(Missing)の参照もnull扱いにする
-        if (enemyPlayer != null || enemy != null) return;
+        if (enemyPlayer != null) return;
 
         opponentResolveTimer -= Time.unscaledDeltaTime;
         if (opponentResolveTimer > 0f) return;
@@ -1799,16 +1792,6 @@ public class Player : MonoBehaviour
             Debug.LogWarning($"[{PlayerName}] enemyPlayerが未設定だったため、シーン内の'{found.gameObject.name}'を自動で設定しました。" +
                              "プレハブはシーン上のオブジェクトを参照できないため、Inspectorで設定し直すことをおすすめします。", this);
             return;
-        }
-
-        // 対人戦の相手がいなければ、CPU(Enemy)を探す
-        Enemy foundEnemy = FindAnyObjectByType<Enemy>();
-        if (foundEnemy != null)
-        {
-            enemy = foundEnemy;
-            CaptureEnemySpawnPosition(); // ★追加：自動で見つけたEnemyのスポーン位置も記録しておく
-            Debug.LogWarning($"[{PlayerName}] enemyが未設定だったため、シーン内の'{foundEnemy.gameObject.name}'を自動で設定しました。" +
-                             "Inspectorで設定し直すことをおすすめします。", this);
         }
     }
 
@@ -1955,7 +1938,6 @@ public class Player : MonoBehaviour
         // ★追加：スポーン位置（開始時の座標）を記録しておく。復活後にここへ戻す。
         spawnPosition = transform.position;
         hasSpawnPosition = true;
-        CaptureEnemySpawnPosition();
 
         // ★デバッグ用：自分のヒットボックスが正しく取得できているか確認
         foreach (var hb in allHitboxes)
@@ -2760,18 +2742,8 @@ public class Player : MonoBehaviour
         // ★リザルト画面モード：向きの自動変更・押しのけ・位置クランプを行わず、配置した位置のまま動かさない
         if (isResultMode) return;
 
-        if (enemy != null)
-        {
-            // ★CPU戦：先に押しのけて位置を確定させてから、その位置を基準に相手の方向を向く
-            ResolvePlayerOverlap();
-            AutoFaceOpponent();
-        }
-        else
-        {
-            // 対人戦：従来どおりの順序
-            AutoFaceOpponent(); // ★追加：常に相手の方向を向く
-            ResolvePlayerOverlap();
-        }
+        AutoFaceOpponent(); // ★追加：常に相手の方向を向く
+        ResolvePlayerOverlap();
         ClampPositionWithinBounds();
     }
 
@@ -2788,15 +2760,7 @@ public class Player : MonoBehaviour
         CapsuleCollider otherCol;
         bool otherPushesToo; // 相手側も同じ押しのけ処理をしているか（trueなら半分ずつ、falseなら自分が全部）
 
-        if (enemy != null)
-        {
-            // CPU戦：enemyを優先（GetOpponentTransformと同じ優先順位）
-            if (Player_status == Status.Dead) return;
-            otherTf = enemy.transform;
-            otherCol = enemy.GetComponent<CapsuleCollider>(); // Enemy側は自身の胴体CapsuleColliderをGetComponentで取得している（Enemy.csの変更不要）
-            otherPushesToo = false;
-        }
-        else if (enemyPlayer != null)
+        if (enemyPlayer != null)
         {
             // ダウン中・死亡中のプレイヤーは押しのけ合いの対象から外す
             if (Player_status == Status.Dead || enemyPlayer.Player_status == Status.Dead) return;
@@ -3224,9 +3188,6 @@ public class Player : MonoBehaviour
     UnityEngine.Camera overheadCamera;
     GUIStyle overheadLabelStyle;
     UnityEngine.Renderer[] overheadOwnRenderers;    // 自分の見た目のRenderer（キャラが表示中かの判定用）
-    UnityEngine.Renderer[] overheadEnemyRenderers;  // CPU(Enemy)の見た目のRenderer
-    Enemy overheadEnemyCached;                      // 上のキャッシュがどのEnemyのものか
-    Animator overheadEnemyAnimator;                 // CPU(Enemy)の頭ボーン取得用
 
     void DrawOverheadLabels()
     {
@@ -3246,21 +3207,6 @@ public class Player : MonoBehaviour
             else if (IsRightSidePlayer()) { text = "2P"; color = overheadLabel2PColor; }
             else { text = "1P"; color = overheadLabel1PColor; }
             DrawOverheadLabel(GetOverheadAnchor(transform, animator), text, color);
-        }
-
-        // CPU戦：相手のEnemyの頭上にも「CPU」を出す
-        if (enemy != null && enemy.gameObject.activeInHierarchy)
-        {
-            if (enemy != overheadEnemyCached)
-            {
-                overheadEnemyCached = enemy;
-                overheadEnemyRenderers = null;
-                overheadEnemyAnimator = enemy.GetComponentInChildren<Animator>(true);
-            }
-            if (AnyBodyRendererVisible(enemy, ref overheadEnemyRenderers))
-            {
-                DrawOverheadLabel(GetOverheadAnchor(enemy.transform, overheadEnemyAnimator), "CPU", overheadLabelCpuColor);
-            }
         }
     }
 
@@ -4097,7 +4043,7 @@ public class Player : MonoBehaviour
         Transform opponentTf = GetOpponentTransform();
         if (opponentTf == null)
         {
-            GaugeDLog($"[{PlayerName}] 後退判定スキップ：enemyPlayer/enemyのどちらもInspectorで未設定です。");
+            GaugeDLog($"[{PlayerName}] 後退判定スキップ：enemyPlayerがInspectorで未設定です。");
             return;
         }
 
@@ -4139,8 +4085,7 @@ public class Player : MonoBehaviour
     Transform GetOpponentTransform()
     {
         Transform tf = null;
-        if (enemy != null) tf = enemy.transform;
-        else if (enemyPlayer != null) tf = enemyPlayer.transform;
+        if (enemyPlayer != null) tf = enemyPlayer.transform;
 
         if (tf != opponentLogged)
         {
@@ -4205,13 +4150,10 @@ public class Player : MonoBehaviour
         // ★追加：向きの切り替えにヒステリシスを持たせる。
         //   相手とほぼ密着している間はZの左右関係が不安定（押しのけ・ノックバック・攻撃の踏み込み等）なので、
         //   相手が反対側へ autoFaceFlipThreshold 以上回り込んだ時だけ、向きを切り替える。
-        //   ★CPU戦(enemyが設定されている時)限定。対人戦は閾値0（＝従来どおり毎フレーム即座に相手の方向へ）。
-        bool isCpuBattle = enemy != null;
-        float flipThreshold = isCpuBattle ? autoFaceFlipThreshold : 0f;
-        if (desiredSign != autoFaceSign && Mathf.Abs(deltaZ) >= flipThreshold)
+        //   ★CPU戦は廃止したため、閾値0（＝毎フレーム即座に相手の方向へ）で動作する。
+        if (desiredSign != autoFaceSign)
         {
             autoFaceSign = desiredSign;
-            if (isCpuBattle) Debug.Log($"[{PlayerName}] 向きを切り替え: {(autoFaceSign > 0f ? "+Z" : "-Z")}方向へ（相手とのZ差={deltaZ:F2}, 状態={currentState}）", this);
         }
 
         FaceDirection(new Vector3(0f, 0f, autoFaceSign));
@@ -5610,7 +5552,7 @@ public class Player : MonoBehaviour
         //   両方が同時に見えなくなるのを防ぐ（今復活した側を表示し、復活していない側を隠す）。
         if (enemyPlayer != null) enemyPlayer.ShowOpponentAfterReborn();
 
-        Component opponent = enemyPlayer != null ? (Component)enemyPlayer : (Component)enemy;
+        Component opponent = enemyPlayer;
         if (opponent == null) return;
 
         foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
@@ -5619,14 +5561,6 @@ public class Player : MonoBehaviour
             r.enabled = false;
             hiddenOpponentRenderers.Add(r);
         }
-    }
-
-    // ★追加：CPU(Enemy)のスポーン位置を、まだ記録していなければ記録する。
-    void CaptureEnemySpawnPosition()
-    {
-        if (hasEnemySpawnPosition || enemy == null) return;
-        enemySpawnPosition = enemy.transform.position;
-        hasEnemySpawnPosition = true;
     }
 
     // ★追加：自分をスポーン位置（Startで記録した座標）へ戻す。吹き飛び・移動の勢いが残らないよう速度は0にする。
@@ -5643,7 +5577,6 @@ public class Player : MonoBehaviour
 
     // ★変更：復活後の停止が終わった瞬間に、復活した側（自分）と相手の両方を、それぞれのスポーン位置へ戻す。
     //   ・相手がPlayerの場合：ダウン中（KnockedDown/Dead）や掴まれ・投げ飛ばし中は動かさない。
-    //   ・相手がCPU(Enemy)の場合：記録しておいたEnemyのスポーン位置へ戻す（Enemy.cs側の変更は不要）。
     //   ・同時に復活した場合に二重で出ないよう、相手Playerの予約は消しておく。
     void ApplyRebornReturnToSpawnToBoth()
     {
@@ -5660,20 +5593,6 @@ public class Player : MonoBehaviour
             {
                 enemyPlayer.ReturnToSpawnPosition();
             }
-        }
-        // 相手（CPU）
-        else if (enemy != null && hasEnemySpawnPosition)
-        {
-            Rigidbody enemyRb = enemy.GetComponent<Rigidbody>();
-            if (enemyRb != null)
-            {
-#if UNITY_6000_0_OR_NEWER
-                enemyRb.linearVelocity = Vector3.zero;
-#else
-                enemyRb.velocity = Vector3.zero;
-#endif
-            }
-            enemy.transform.position = enemySpawnPosition;
         }
 
         DLog($"[{PlayerName}] 復活後：お互いをスポーン位置へ戻しました");
@@ -5701,7 +5620,7 @@ public class Player : MonoBehaviour
         {
             if (downHiddenOpponentRenderers.Count > 0) return; // すでに隠している
 
-            Component opponent = enemyPlayer != null ? (Component)enemyPlayer : (Component)enemy;
+            Component opponent = enemyPlayer;
             if (opponent == null) return;
 
             foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
@@ -6158,19 +6077,14 @@ public class Player : MonoBehaviour
         //   タグやInspectorのenemyPlayer/enemy参照には一切依存しない。
         //   「相手のアタックボックス（攻撃用コライダー）が自分の体に触れた」時だけ被弾として扱う。
         Player attackerPlayer = collision.GetComponentInParent<Player>();
-        Enemy attackerEnemy = attackerPlayer == null ? collision.GetComponentInParent<Enemy>() : null;
 
         // 自分自身の攻撃判定が自分の体に触れただけの場合は除外する（attackerPlayer == this）
         bool isEnemyPlayerAttack = attackerPlayer != null && attackerPlayer != this
             && attackerPlayer.AttackHitboxes != null
             && System.Array.Exists(attackerPlayer.AttackHitboxes, hb => hb == collision);
 
-        bool isEnemyAttack = attackerEnemy != null
-            && attackerEnemy.AttackHitboxes != null
-            && System.Array.Exists(attackerEnemy.AttackHitboxes, hb => hb == collision);
-
         // 相手のアタックボックスでなければ無視（相手の体に自分の攻撃が当たった、攻撃側視点のイベント等）
-        if (!isEnemyPlayerAttack && !isEnemyAttack)
+        if (!isEnemyPlayerAttack)
         {
             return;
         }
@@ -6192,14 +6106,9 @@ public class Player : MonoBehaviour
         {
             if (!attackerPlayer.TryRegisterHit()) return;
         }
-        else if (isEnemyAttack)
-        {
-            // ※CPU(Enemy)側は現状、多段ヒット制御に未対応です。
-            //   Enemy.csにも同様のTryRegisterHit()を実装すればCPU戦にも適用できます。
-        }
 
         //今回被弾させてきた相手の攻撃力を取得（対人戦かCPU戦かで参照先を切り替える）
-        int attackerAtk = isEnemyPlayerAttack ? attackerPlayer.atk : attackerEnemy.atk;
+        int attackerAtk = attackerPlayer.atk;
 
         int attackerAtkBase = attackerAtk; // F10表示用：ペナルティ倍率を掛ける前の値
 
@@ -6251,7 +6160,7 @@ public class Player : MonoBehaviour
             }
 
             // ガード成功の擬音演出（攻撃者→自分の方向を基準に、空白地帯へ表示）
-            Transform guardAttackerTf = isEnemyPlayerAttack ? attackerPlayer.transform : attackerEnemy.transform;
+            Transform guardAttackerTf = attackerPlayer.transform;
             if (HitEffectSpawner.Instance != null && guardHitEffectData != null)
             {
                 HitEffectSpawner.Instance.SpawnBehindFacing(guardHitEffectData, transform.position, transform.forward); // 向きと反対側の斜め上へ
@@ -6273,7 +6182,6 @@ public class Player : MonoBehaviour
 
             // ガードされてもヒットはヒット（空振りではない）なので攻撃側に通知
             if (isEnemyPlayerAttack) attackerPlayer.NotifyAttackLanded();
-            else if (attackerEnemy != null) attackerEnemy.NotifyAttackLanded();
 
             // ★追加：ガード成功で、攻撃してきた相手を guardSuccessStunFrames フレームだけスタン（行動不能）にする。
             //   ※NotifyAttackLanded()の後に呼ぶこと（命中によるクールダウン切替の後で、やられ状態へ上書きするため）。
@@ -6289,7 +6197,7 @@ public class Player : MonoBehaviour
             //   "Hit-front" = 前から攻撃された（相手が自分の正面にいる）／"Hit-back" = 後ろから攻撃された（相手が背後にいる）。
             if (!playHeadHitStateDirectly)
             {
-                Transform hitAttackerTf = isEnemyPlayerAttack ? attackerPlayer.transform : (attackerEnemy != null ? attackerEnemy.transform : null);
+                Transform hitAttackerTf = attackerPlayer.transform;
                 bool hasHitDir = hitAttackerTf != null;
                 bool hitFromFront = hasHitDir && IsOpponentInFront(hitAttackerTf);
                 RequestHitAnimation(hasHitDir, hitFromFront);
@@ -6298,7 +6206,7 @@ public class Player : MonoBehaviour
             // ★追加：やられアニメーションの選択用に、受けた技の強さ（弱・中・強）と、空中で受けたか（Jumpflag=false）を予約する。
             //   実際の再生はヒットストップ終了時（ヒットストップ無しならこのすぐ下）に1回だけ行う。
             //   ※ノックバックで浮く前（被弾した瞬間）の状態で判定する。
-            pendingHitStrength = isEnemyPlayerAttack ? attackerPlayer.GetCurrentHitStrength() : enemyAttackStrength;
+            pendingHitStrength = attackerPlayer.GetCurrentHitStrength();
             pendingHitInAir = !Jumpflag;
             DLog($"[{PlayerName}] 被弾：強さ={pendingHitStrength} / {(pendingHitInAir ? "空中" : "地上")}で受けた");
 
@@ -6349,7 +6257,7 @@ public class Player : MonoBehaviour
             // 「ドカン」「ドドン」等の擬音演出。
             // 攻撃者に今の攻撃タイプ(パンチ/キック)を問い合わせて、対応する擬音データを選ぶ。
             // 角度・距離はHitEffectData側（Inspector）で調整する。
-            Transform attackerTf = isEnemyPlayerAttack ? attackerPlayer.transform : attackerEnemy.transform;
+            Transform attackerTf = attackerPlayer.transform;
             HitEffectData selectedHitEffect = null;
 
             if (isEnemyPlayerAttack)
@@ -6357,12 +6265,6 @@ public class Player : MonoBehaviour
                 // 対人戦：相手Playerの現在の攻撃タイプに応じたHitEffectDataを取得
                 selectedHitEffect = attackerPlayer.GetHitEffectDataFor(attackerPlayer.CurrentAttackType);
                 attackerPlayer.NotifyAttackLanded(); // 空振りではなく命中したことを攻撃側へ通知
-            }
-            else if (attackerEnemy != null)
-            {
-                // 対CPU戦：Enemy側の現在の攻撃タイプに応じたHitEffectDataを取得
-                selectedHitEffect = attackerEnemy.GetHitEffectDataFor(attackerEnemy.CurrentAttackType);
-                attackerEnemy.NotifyAttackLanded(); // 空振りではなく命中したことを攻撃側へ通知
             }
 
             if (HitEffectSpawner.Instance != null && selectedHitEffect != null)
@@ -6391,12 +6293,11 @@ public class Player : MonoBehaviour
         //   漢気ゲージによる補正まで消えてしまっていた。ここではガード上昇分だけを
         //   取り消し、ゲージ補正込みの本来の攻撃力に戻す。
         if (isEnemyPlayerAttack) attackerPlayer.ResetAtkAfterHit();
-        else if (attackerEnemy != null) attackerEnemy.atk = 10; // ※Enemy側は未対応。同様の仕組みが必要なら要相談。
 
         if (HP < 0) HP = 0;
 
         //デバッグログ：誰からどれだけダメージを受けてHPがいくつになったか
-        string attackerName = isEnemyPlayerAttack ? attackerPlayer.PlayerName : "Enemy(CPU)";
+        string attackerName = attackerPlayer.PlayerName;
         DLog($"[{PlayerName}] {attackerName}から被弾。ダメージ={attackerAtk}{(isGuarding ? "(ガード半減)" : "")} / 残りHP={HP}");
     }
 
@@ -6427,12 +6328,9 @@ public class Player : MonoBehaviour
         //デバッグログ：ダメージ量と残りHP
         DLog($"[{PlayerName}] damege()呼び出し。ダメージ={n} / 残りHP={HP}");
 
-        // ★元コードのまま維持。"Enemy_ReduceHP"という名前だが実際にはプレイヤー自身のHPを渡している。
-        //   GameMNG側の実装次第では意図通りかもしれないが、要確認。
         if (gameMNG != null)
         {
             gameMNG.Player_ReduceHP(HP, PlayerName);
-            gameMNG.Enemy_ReduceHP(HP);
             //※開発中
             //相手のプレイヤーの型を取得してその型のに適したUIの表示を変更する予定。
             //gameMNG.Player_ReduceHP(HP, Enemyplayer);
