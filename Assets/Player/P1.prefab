@@ -1686,7 +1686,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::test
   PlayerName: P1
   PLayerTagName: 
-  enemy: {fileID: 0}
   enemyPlayer: {fileID: 3267743640789704827, guid: c5323318139c20442940e84b82dfc630, type: 3}
   animator: {fileID: 5361200534041497870}
   fightingCamera: {fileID: 9096632630280813122, guid: 89c452da849cda84489bc37e8a782689, type: 3}
@@ -1734,7 +1733,7 @@ MonoBehaviour:
   actionSeVolume: 0.6
   missHitEffectData: {fileID: 11400000, guid: 182479a3e4175444d9090102939c91b9, type: 2}
   punchHitEffectData: {fileID: 11400000, guid: 8772ce0eb28849c4abaede33a1153937, type: 2}
-  punchAtk: 10
+  punchAtk: 25
   punchMissFrames: 17
   punchHitFrames: 16
   punchStunFrames: 5
@@ -1760,7 +1759,7 @@ MonoBehaviour:
     leftFoot: 0
   punchTiming:
     startupFrames: 10
-    activeFrames: 3
+    activeFrames: 6
   punchMultiHit:
     allowMultiHit: 0
     maxHitCount: 1
@@ -1785,7 +1784,7 @@ MonoBehaviour:
     startupFrames: 7
     activeFrames: 5
   flyingKickSe: {fileID: 8300000, guid: 7b2b1225850ba654fbfc1d6d1860981d, type: 3}
-  upPunchAtk: 10
+  upPunchAtk: 25
   upPunchMissFrames: 36
   upPunchHitFrames: 36
   upPunchStunFrames: 24
@@ -1816,9 +1815,9 @@ MonoBehaviour:
     allowMultiHit: 0
     maxHitCount: 1
   upPunchSe: {fileID: 0}
-  downPunchAtk: 10
-  downPunchMissFrames: 26
-  downPunchHitFrames: 25
+  downPunchAtk: 60
+  downPunchMissFrames: 27
+  downPunchHitFrames: 26
   downPunchStunFrames: 20
   downPunchHitStopFrames: 5
   downPunchKnockback:
@@ -1841,13 +1840,13 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   downPunchTiming:
-    startupFrames: 25
-    activeFrames: 10
+    startupFrames: 10
+    activeFrames: 15
   downPunchMultiHit:
     allowMultiHit: 0
     maxHitCount: 1
   downPunchSe: {fileID: 0}
-  crouchPunchAtk: 10
+  crouchPunchAtk: 30
   crouchPunchMissFrames: 27
   crouchPunchHitFrames: 27
   crouchPunchStunFrames: 18
@@ -2105,7 +2104,6 @@ MonoBehaviour:
   airHitStateLight: AirHitLight
   airHitStateMedium: AirHitMedium
   airHitStateHeavy: AirHitHeavy
-  enemyAttackStrength: 1
   hitEffectFacingBasis: 0
   Hit_particle: {fileID: 3132062550767402246, guid: a48a9f201806121499896f3e561bf1c4, type: 3}
   rebornTimeLimitFrames: 300
@@ -2114,6 +2112,41 @@ MonoBehaviour:
   mashWithAnyButton: 0
   mashThresholdStep: 7
   mashHitEffectData: {fileID: 11400000, guid: de286e7f5553bf1418b0df8c98938742, type: 2}
+  rebornChargeEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
+  rebornChargeEffectPrefab_Ground: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
+  rebornChargeEffectOffset: {x: 0, y: 1, z: 0}
+  rebornChargeGroundY: 0.25
+  rebornChargeScaleMin: 0.3
+  rebornChargeScaleMax: 5
+  rebornChargeScaleCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 1
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 1
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  rebornChargeEffectLifetime: 1.5
+  rebornFinalEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
+  rebornFinalEffectPrefab_Ground: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
+  rebornFinalEffectScale: 10
+  rebornFinalEffectLifetime: 3
   downStartTrigger: Down-start
   downBoolParam: Down
   downReviveTrigger: Down-revive

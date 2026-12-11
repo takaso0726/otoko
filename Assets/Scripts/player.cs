@@ -723,6 +723,28 @@ public class Player : MonoBehaviour
     [SerializeField] int mashThresholdStep = 3;     // 復活回数が増えるごとに必要連打数が増える量
     public HitEffectData mashHitEffectData;    // 根性復活の連打1回ごとに出す擬音の設定（未設定なら出さない）
 
+    [Space(16)]
+    [Header("【ダウン・復活】連打エフェクト（連打1回ごとに発生・残り回数でスケール変化）")]
+    [SerializeField] ParticleSystem rebornChargeEffectPrefab;         // 上部分（未設定なら出さない）
+    [SerializeField] ParticleSystem rebornChargeEffectPrefab_Ground;  // 足元部分（不要なら未設定）
+    [SerializeField] Vector3 rebornChargeEffectOffset = new Vector3(0f, 1.0f, 0f);
+    [SerializeField] float rebornChargeGroundY = 0.25f;
+    [Tooltip("連打0回（残り回数が最大）の時のスケール倍率。")]
+    [SerializeField] float rebornChargeScaleMin = 0.3f;
+    [Tooltip("残り回数0（復活直前）の時のスケール倍率。MinとMaxを入れ替えると「残りが減るほど小さくなる」動きになる。")]
+    [SerializeField] float rebornChargeScaleMax = 1.5f;
+    [Tooltip("連打の進み具合(横軸 0→1)に対する、Min→Maxの補間率(縦軸)。")]
+    [SerializeField] AnimationCurve rebornChargeScaleCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
+    [Tooltip("生成したエフェクトを破棄するまでの秒数。")]
+    [SerializeField] float rebornChargeEffectLifetime = 1.5f;
+
+    [Header("【ダウン・復活】最後の1回（復活が決まる連打）の派手エフェクト")]
+    [SerializeField] ParticleSystem rebornFinalEffectPrefab;          // 未設定なら最後の1回は何も出さない
+    [SerializeField] ParticleSystem rebornFinalEffectPrefab_Ground;
+    [Tooltip("最後の1回のスケール倍率（通常エフェクトのMin/Maxとは別に固定値で指定）。")]
+    [SerializeField] float rebornFinalEffectScale = 2.0f;
+    [SerializeField] float rebornFinalEffectLifetime = 2.5f;
+
     //=====================================================
     // ★追加：ダウン関連のアニメーション（開始／ダウン中／復活／復活失敗）
     //   ・ダウン開始：Trigger。ダウンした瞬間に1回だけ立てる
@@ -2081,6 +2103,8 @@ public class Player : MonoBehaviour
     {
         // 復活チャレンジの連打カウントとして加算するだけ
         mashCount++;
+
+        SpawnRebornChargeEffect(); // ★追加：連打1回ごとにチャージエフェクトを発生（最後の1回は派手なもの）
 
         // 連打ボタン画像に「押された」ことを伝える。
         // 押した画像の延長はせず、TickMashButtonVisual()が「押していない画像」を必ず挟んでから次の押下として表示する。
@@ -5461,6 +5485,83 @@ public class Player : MonoBehaviour
         return Mathf.Max(mashThreshold + 1 - mashCount, 0);
     }
 
+    //-----------------------------------------------------
+    // ★追加：連打1回ごとのチャージエフェクト（残り回数でスケール変化／最後の1回だけ派手）
+    //-----------------------------------------------------
+    void SpawnRebornChargeEffect()
+    {
+        if (rebornTimer >= rebornTimeLimitFrames) return; // 制限切れ後の連打では出さない
+
+        int needed = CurrentMashThreshold() + 1; // 復活成功に必要な連打の総数
+        if (mashCount > needed) return;          // 成功確定後の余分な連打（同フレーム連打など）では出さない
+
+        // 最後の1回：派手なエフェクト（通常エフェクトの代わり）
+        if (mashCount == needed)
+        {
+            SpawnRebornFxPair(rebornFinalEffectPrefab, rebornFinalEffectPrefab_Ground,
+                              rebornFinalEffectScale, rebornFinalEffectLifetime);
+            return;
+        }
+
+        // 通常：残り回数が減るほどスケール変化
+        float progress = 1f - GetRemainingMashCount() / (float)needed;
+        float t = rebornChargeScaleCurve.Evaluate(Mathf.Clamp01(progress));
+        float scale = Mathf.LerpUnclamped(rebornChargeScaleMin, rebornChargeScaleMax, t);
+        SpawnRebornFxPair(rebornChargeEffectPrefab, rebornChargeEffectPrefab_Ground,
+                          scale, rebornChargeEffectLifetime);
+    }
+
+    void SpawnRebornFxPair(ParticleSystem prefab, ParticleSystem groundPrefab, float scale, float lifetime)
+    {
+        if (prefab != null)
+        {
+            SpawnRebornChargeFxOnce(prefab, transform.position + rebornChargeEffectOffset,
+                                    Quaternion.Euler(-90f, 0f, 0f), scale, lifetime);
+        }
+        if (groundPrefab != null)
+        {
+            SpawnRebornChargeFxOnce(groundPrefab,
+                                    new Vector3(transform.position.x, rebornChargeGroundY, transform.position.z),
+                                    Quaternion.Euler(90f, 0f, 0f), scale, lifetime);
+        }
+    }
+
+    void SpawnRebornChargeFxOnce(ParticleSystem prefab, Vector3 pos, Quaternion rot, float scale, float lifetime)
+    {
+        ParticleSystem fx = Instantiate(prefab, pos, rot);
+        fx.transform.localScale = prefab.transform.localScale * scale;
+
+        foreach (var ps in fx.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            var main = ps.main;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy; // 子まで親のスケールを反映
+        }
+
+        fx.Play();
+        Destroy(fx.gameObject, lifetime);
+    }
+
+    // Prefab側のLoop設定に関係なく、出し続けるようループを強制する
+    private static void ForceEffectLoop(ParticleSystem root, bool localSpace = false)
+    {
+        foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true))
+        {
+            var main = ps.main;
+            main.loop = true;
+            main.stopAction = ParticleSystemStopAction.None;
+            if (localSpace) main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        }
+    }
+
+    // 新規発生だけ止め、出ている分は自然にフェードアウトさせてから破棄する（参照もnullに戻す）
+    private void FadeOutAndDestroyFx(ref ParticleSystem fx)
+    {
+        if (fx == null) return;
+        fx.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        Destroy(fx.gameObject, fx.main.startLifetime.constantMax + 0.5f);
+        fx = null;
+    }
+
     // ★追加：P1・P2が同時にダウンしている（両方HP0で、どちらもまだ死亡していない）か。
     //   同時ダウン中はカメラの引き（クローズアップ）をせず、UIを左右に分けて表示する。
     //   ※片方が先にダウンして、もう片方が後から0になる場合は同時ダウンとは扱わない（先に復活／死亡が決まるため）。
@@ -5661,6 +5762,13 @@ public class Player : MonoBehaviour
         ShowOpponentAfterDown();
     }
 
+    // ★追加：足元エフェクトはプレイヤーの子にしていないため、キャラ破棄時（F9再生成・シーン遷移など）に置き去りにならないよう消す
+    void OnDestroy()
+    {
+        if (activeKankiChargeEffect_Ground != null) Destroy(activeKankiChargeEffect_Ground.gameObject);
+        if (activeReviveBuffEffect_Ground != null) Destroy(activeReviveBuffEffect_Ground.gameObject);
+    }
+
     // ★追加：復活の瞬間から rebornStandUpFreezeFrames の間、自分・相手ともに動けなくする。
     //   動作の途中だった相手の攻撃は、当たり判定を消して待機に戻す（止まったまま当たり判定が残らないように）。
     void StartRebornFreeze(bool hideOpponent)
@@ -5848,35 +5956,36 @@ public class Player : MonoBehaviour
     // 復活した瞬間に1回だけ出すエフェクト。プレイヤーの子オブジェクトとして生成し、一定時間後に破棄する。
     void SpawnKankiReviveEffect()
     {
-        if (kankiReviveEffectPrefab == null && kankiReviveEffectPrefab_Ground)
+        if (kankiReviveEffectPrefab == null && kankiReviveEffectPrefab_Ground == null)
         {
             Debug.LogWarning($"[{PlayerName}] kankiReviveEffectPrefabが未設定のため、漢気復活エフェクトを出せません。Inspectorで設定してください。", this);
             return;
         }
 
-        ParticleSystem fx = Instantiate(
-            kankiReviveEffectPrefab,
-            transform.position + kankiReviveEffectOffset,
-            Quaternion.Euler(-90f, 0f, 0f),
-            transform);
-        fx.transform.localPosition = kankiReviveEffectOffset;
-        fx.Play();
-        Destroy(fx.gameObject, kankiReviveEffectLifetime);
+        if (kankiReviveEffectPrefab != null)
+        {
+            ParticleSystem fx = Instantiate(
+                kankiReviveEffectPrefab,
+                transform.position + kankiReviveEffectOffset,
+                Quaternion.Euler(-90f, 0f, 0f),
+                transform);
+            fx.transform.localPosition = kankiReviveEffectOffset;
+            fx.Play();
+            Destroy(fx.gameObject, kankiReviveEffectLifetime);
 
-        ParticleSystem fx_Ground = Instantiate(
-            kankiReviveEffectPrefab,
-            transform.position + kankiReviveEffectOffset,
-            Quaternion.Euler(-90f, 0f, 0f));
-        fx_Ground.transform.localPosition = kankiReviveEffectOffset;
-        fx_Ground.Play();
-        Destroy(fx_Ground.gameObject, kankiReviveEffectLifetime);
+            EffectDLog($"[{PlayerName}] 漢気復活エフェクト発生 pos={fx.transform.position}");
+        }
 
-
-
-
-
-
-        EffectDLog($"[{PlayerName}] 漢気復活エフェクト発生 pos={fx.transform.position}");
+        if (kankiReviveEffectPrefab_Ground != null)
+        {
+            // 親なしで生成するので、位置はInstantiate時の指定のままにする（localPositionは入れない）
+            ParticleSystem fxGround = Instantiate(
+                kankiReviveEffectPrefab_Ground,
+                transform.position + kankiReviveEffectOffset,
+                Quaternion.Euler(-90f, 0f, 0f));
+            fxGround.Play();
+            Destroy(fxGround.gameObject, kankiReviveEffectLifetime);
+        }
     }
 
     // 攻撃力上昇を開始する（すでに上昇中なら残り時間を延ばし直す）
@@ -5913,58 +6022,53 @@ public class Player : MonoBehaviour
     // 攻撃力上昇中のエフェクトを開始する。プレイヤーに追従し、上昇が終わるまでループし続ける。
     void StartReviveBuffEffect()
     {
-        if (reviveBuffEffectPrefab == null)
+        if (reviveBuffEffectPrefab == null && reviveBuffEffectPrefab_Ground == null)
         {
             Debug.LogWarning($"[{PlayerName}] reviveBuffEffectPrefabが未設定のため、攻撃力上昇中のエフェクトを出せません。Inspectorで設定してください。", this);
             return;
         }
 
-        if (activeReviveBuffEffect != null)
+        // すでに出ている場合は、止まっていたら再生し直すだけ
+        if (activeReviveBuffEffect != null || activeReviveBuffEffect_Ground != null)
         {
-            if (!activeReviveBuffEffect.isPlaying) activeReviveBuffEffect.Play();
+            if (activeReviveBuffEffect != null && !activeReviveBuffEffect.isPlaying) activeReviveBuffEffect.Play();
+            if (activeReviveBuffEffect_Ground != null && !activeReviveBuffEffect_Ground.isPlaying) activeReviveBuffEffect_Ground.Play();
             return;
         }
 
-        activeReviveBuffEffect = Instantiate(
-            reviveBuffEffectPrefab,
-            transform.position + reviveBuffEffectOffset,
-            Quaternion.Euler(-90f, 0f, 0f),
-            transform); // プレイヤーに追従させるため子オブジェクトにする
-        activeReviveBuffEffect.transform.localPosition = reviveBuffEffectOffset;
-
-
-        activeReviveBuffEffect_Ground = Instantiate(
-            reviveBuffEffectPrefab_Ground,
-            transform.position + reviveBuffEffectOffset,
-            Quaternion.Euler(-90f, 0f, 0f)); // プレイヤーに追従させるため子オブジェクトにする
-        activeReviveBuffEffect_Ground.transform.localPosition = reviveBuffEffectOffset;
-
-
-
-
-
-
-        // Prefab側のLoop設定に関係なく、上昇中は出し続けるようループを強制する
-        foreach (var ps in activeReviveBuffEffect.GetComponentsInChildren<ParticleSystem>(true))
+        if (reviveBuffEffectPrefab != null)
         {
-            var main = ps.main;
-            main.loop = true;
-            main.stopAction = ParticleSystemStopAction.None;
+            activeReviveBuffEffect = Instantiate(
+                reviveBuffEffectPrefab,
+                transform.position + reviveBuffEffectOffset,
+                Quaternion.Euler(-90f, 0f, 0f),
+                transform); // プレイヤーに追従させるため子オブジェクトにする
+            activeReviveBuffEffect.transform.localPosition = reviveBuffEffectOffset;
+            ForceEffectLoop(activeReviveBuffEffect);
+            activeReviveBuffEffect.Play();
         }
 
-        activeReviveBuffEffect.Play();
+        if (reviveBuffEffectPrefab_Ground != null)
+        {
+            // 子にせず、Updateで座標を渡して追従する（localPositionは入れない）
+            activeReviveBuffEffect_Ground = Instantiate(
+                reviveBuffEffectPrefab_Ground,
+                new Vector3(transform.position.x, 0.25f, transform.position.z),
+                Quaternion.Euler(-90f, 0f, 0f));
+            ForceEffectLoop(activeReviveBuffEffect_Ground);
+            activeReviveBuffEffect_Ground.Play();
+        }
 
-        EffectDLog($"[{PlayerName}] 漢気復活の攻撃力上昇エフェクト開始 pos={activeReviveBuffEffect.transform.position}");
+        EffectDLog($"[{PlayerName}] 漢気復活の攻撃力上昇エフェクト開始");
     }
 
     // 攻撃力上昇中のエフェクトを止める（新規発生だけ止め、出ている分は自然にフェードアウトさせる）
     void StopReviveBuffEffect()
     {
-        if (activeReviveBuffEffect == null) return;
+        if (activeReviveBuffEffect == null && activeReviveBuffEffect_Ground == null) return;
 
-        activeReviveBuffEffect.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        Destroy(activeReviveBuffEffect.gameObject, activeReviveBuffEffect.main.startLifetime.constantMax + 0.5f);
-        activeReviveBuffEffect = null;
+        FadeOutAndDestroyFx(ref activeReviveBuffEffect);
+        FadeOutAndDestroyFx(ref activeReviveBuffEffect_Ground);
 
         EffectDLog($"[{PlayerName}] 漢気復活の攻撃力上昇エフェクト終了");
     }
@@ -6450,72 +6554,55 @@ public class Player : MonoBehaviour
     {
         if (hasBar && enableKankiChargeEffect)
         {
-            if (kankiChargeEffectPrefab == null)
+            if (kankiChargeEffectPrefab == null && kankiChargeEffectPrefab_Ground == null)
             {
-                // ★Prefab未設定だと何も出ないため、原因に気づけるよう警告を出す（常時出力）
+                // ※Prefab未設定だと何も出ないため、すぐ気づけるよう警告を出す（常時出力）
                 Debug.LogWarning($"[{PlayerName}] kankiChargeEffectPrefabが未設定のため、漢気ゲージ充填中エフェクトを出せません。Inspectorで設定してください。", this);
                 return;
             }
 
-            if (activeKankiChargeEffect != null)
+            bool spawned = false;
+
+            // 上部分（プレイヤーの子にして追従）
+            if (kankiChargeEffectPrefab != null && activeKankiChargeEffect == null)
             {
-                if (!activeKankiChargeEffect.isPlaying) activeKankiChargeEffect.Play();
-                return;
+                activeKankiChargeEffect = Instantiate(
+                    kankiChargeEffectPrefab,
+                    transform.position + kankiChargeEffectOffset,
+                    Quaternion.Euler(-90f, 0f, 0f),
+                    transform);
+                activeKankiChargeEffect.transform.localPosition = kankiChargeEffectOffset;
+                ForceEffectLoop(activeKankiChargeEffect, kankiChargeEffectFollowLocal);
+                activeKankiChargeEffect.Play();
+                spawned = true;
             }
 
-            activeKankiChargeEffect = Instantiate(
-                kankiChargeEffectPrefab,
-                transform.position + kankiChargeEffectOffset,
-                Quaternion.Euler(-90f, 0f, 0f),
-                transform); // プレイヤーに追従させるため子オブジェクトにする
-            activeKankiChargeEffect.transform.localPosition = kankiChargeEffectOffset;
-
-            activeKankiChargeEffect_Ground = Instantiate(
-                kankiChargeEffectPrefab_Ground,
-                transform.position + kankiChargeEffectOffset,
-                Quaternion.Euler(90f, 0f, 0f)); // プレイヤーに追従させるため子オブジェクトにする
-            activeKankiChargeEffect_Ground.transform.position = new Vector3(transform.position.x, 0.25f, transform.position.z );
-
-            // ★Prefab側の設定に関係なく、ゲージが1本以上ある間は出し続けるようループを強制する。
-            //   （Loop OFF・Stop Action=Destroy/Disableだと1回だけで終わってしまうため）
-            //エフェクト上部分
-            foreach (var ps in activeKankiChargeEffect.GetComponentsInChildren<ParticleSystem>(true))
+            // 足元部分（子にせず、Updateで座標を渡して追従）
+            if (kankiChargeEffectPrefab_Ground != null && activeKankiChargeEffect_Ground == null)
             {
-                var main = ps.main;
-                main.loop = true;
-                main.stopAction = ParticleSystemStopAction.None;
-                if (kankiChargeEffectFollowLocal) main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                activeKankiChargeEffect_Ground = Instantiate(
+                    kankiChargeEffectPrefab_Ground,
+                    transform.position + kankiChargeEffectOffset,
+                    Quaternion.Euler(90f, 0f, 0f));
+                activeKankiChargeEffect_Ground.transform.position =
+                    new Vector3(transform.position.x, 0.25f, transform.position.z);
+                ForceEffectLoop(activeKankiChargeEffect_Ground, kankiChargeEffectFollowLocal);
+                activeKankiChargeEffect_Ground.Play();
+                spawned = true;
             }
-            //エフェクト下部分
-            foreach (var ps in activeKankiChargeEffect_Ground.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                var main = ps.main;
-                main.loop = true;
-                main.stopAction = ParticleSystemStopAction.None;
-                if (kankiChargeEffectFollowLocal) main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            }
-           
-            activeKankiChargeEffect.Play();
-            activeKankiChargeEffect_Ground.Play();
 
+            // すでにあるものが止まっていたら再生し直す
+            if (activeKankiChargeEffect != null && !activeKankiChargeEffect.isPlaying) activeKankiChargeEffect.Play();
+            if (activeKankiChargeEffect_Ground != null && !activeKankiChargeEffect_Ground.isPlaying) activeKankiChargeEffect_Ground.Play();
 
-
-            EffectDLog($"[{PlayerName}] 漢気ゲージ充填中エフェクト開始 pos={activeKankiChargeEffect.transform.position} / ゲージ={kankiGauge:F1}");
+            if (spawned) EffectDLog($"[{PlayerName}] 漢気ゲージ充填中エフェクト開始 / ゲージ={kankiGauge:F1}");
         }
         else
         {
-            if (activeKankiChargeEffect == null) return;
-
-            // 新規発生だけ止め、出ている分は自然にフェードアウトさせる
-            activeKankiChargeEffect.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            Destroy(activeKankiChargeEffect.gameObject, activeKankiChargeEffect.main.startLifetime.constantMax + 0.5f);
-            activeKankiChargeEffect = null;
-
-            activeKankiChargeEffect_Ground.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            Destroy(activeKankiChargeEffect_Ground.gameObject, activeKankiChargeEffect_Ground.main.startLifetime.constantMax + 0.5f);
-            activeKankiChargeEffect = null;
-
-            EffectDLog($"[{PlayerName}] 漢気ゲージ充填中エフェクト終了 / ゲージ={kankiGauge:F1}");
+            bool had = activeKankiChargeEffect != null || activeKankiChargeEffect_Ground != null;
+            FadeOutAndDestroyFx(ref activeKankiChargeEffect);
+            FadeOutAndDestroyFx(ref activeKankiChargeEffect_Ground);
+            if (had) EffectDLog($"[{PlayerName}] 漢気ゲージ充填中エフェクト終了 / ゲージ={kankiGauge:F1}");
         }
     }
 
