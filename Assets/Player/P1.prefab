@@ -2070,7 +2070,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   grabHoldFrames: 40
-  grabHoldOffset: {x: 0, y: 2.5, z: 0.5}
+  grabHoldOffset: {x: 0, y: 0.36, z: 1.82}
   throwReleaseRecoveryFrames: 20
   throwWhiffRecoveryFrames: 20
   throwEscapedRecoveryFrames: 20
