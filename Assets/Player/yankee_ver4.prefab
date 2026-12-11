@@ -1500,6 +1500,9 @@ PrefabInstance:
       addedObject: {fileID: -3417089135388120770}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5e62895f1a07e7a4093da46a9743bbc2, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 4441660159762040114}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5e62895f1a07e7a4093da46a9743bbc2, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 6597187878150822597}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 5e62895f1a07e7a4093da46a9743bbc2, type: 3}
       insertIndex: -1
@@ -1897,17 +1900,17 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0
       value: 0
-      inSlope: 2
-      outSlope: 2
+      inSlope: 0
+      outSlope: 0
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.48128283
-      value: 0.5591886
-      inSlope: 1.2541012
-      outSlope: 1.2541012
+      time: 0.42903668
+      value: 0.107606
+      inSlope: 0.6914066
+      outSlope: 0.6914066
       tangentMode: 0
       weightedMode: 0
       inWeight: 0.33333334
@@ -1915,8 +1918,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 1
       value: 1
-      inSlope: 0
-      outSlope: 0
+      inSlope: 2
+      outSlope: 2
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -2120,10 +2123,33 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.64
-  m_Height: 1.88
+  m_Radius: 0.3
+  m_Height: 1
   m_Direction: 1
-  m_Center: {x: 0, y: 0.89, z: 0}
+  m_Center: {x: 0, y: 1.35, z: 0}
+--- !u!136 &4441660159762040114
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 258853966309222975}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.3
+  m_Height: 1
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.5, z: 0}
 --- !u!95 &6597187878150822597
 Animator:
   serializedVersion: 7
