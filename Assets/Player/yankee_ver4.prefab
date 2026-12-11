@@ -1861,6 +1861,7 @@ MonoBehaviour:
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
   bodySpecialDashSpeed: 8
+  bodyKickDashSpeed: 3
   throwFrames: 90
   throwAtk: 20
   throwStunFrames: 30
@@ -1873,7 +1874,7 @@ MonoBehaviour:
     rightUpLeg: 0
     rightLeg: 0
     rightFoot: 0
-    leftArm: 0
+    leftArm: 1
     leftForeArm: 1
     leftHand: 1
     leftUpLeg: 0
@@ -1882,7 +1883,7 @@ MonoBehaviour:
   throwSe: {fileID: 8300000, guid: de46853a9acbfae4aa241ed3545b3035, type: 3}
   throwLaunchSe: {fileID: 8300000, guid: 70a95877bb48f7a499dbd6d9e096d58e, type: 3}
   escapeFramesAtZeroHp: 90
-  escapeFramesAtFullHp: 24
+  escapeFramesAtFullHp: 40
   escapeReductionFramesPerInput: 9
   throwHorizontalSpeed: 9
   throwUpSpeed: 15
@@ -1890,8 +1891,41 @@ MonoBehaviour:
   grabFailUpSpeed: 3
   throwInputStartDelayFrames: 10
   grabLiftFrames: 20
+  grabLiftCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 2
+      outSlope: 2
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.48128283
+      value: 0.5591886
+      inSlope: 1.2541012
+      outSlope: 1.2541012
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   grabHoldFrames: 40
-  grabHoldOffset: {x: 0, y: 2.5, z: 0.5}
+  grabHoldOffset: {x: 0, y: 1, z: 2.5}
   throwReleaseRecoveryFrames: 20
   throwWhiffRecoveryFrames: 20
   throwEscapedRecoveryFrames: 20

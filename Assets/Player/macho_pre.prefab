@@ -1607,6 +1607,7 @@ MonoBehaviour:
   enableBodyHitboxOnAttack: 0
   bodyHitboxObjectName: body
   bodySpecialDashSpeed: 8
+  bodyKickDashSpeed: 3
   throwFrames: 90
   throwAtk: 80
   throwStunFrames: 30
@@ -1628,7 +1629,7 @@ MonoBehaviour:
   throwSe: {fileID: 8300000, guid: de46853a9acbfae4aa241ed3545b3035, type: 3}
   throwLaunchSe: {fileID: 8300000, guid: 70a95877bb48f7a499dbd6d9e096d58e, type: 3}
   escapeFramesAtZeroHp: 90
-  escapeFramesAtFullHp: 24
+  escapeFramesAtFullHp: 40
   escapeReductionFramesPerInput: 9
   throwHorizontalSpeed: 9
   throwUpSpeed: 15

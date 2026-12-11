@@ -569,6 +569,10 @@ public class Player : MonoBehaviour
     [Header("【投げ】掴み中の持ち上げ（上昇→固定）")]
     [Tooltip("掴みが成立してから、相手を固定位置まで上昇させる時間のフレーム数（60F=1秒）。0なら成立した瞬間に固定位置へ移動する。")]
     [SerializeField] int grabLiftFrames = 20;
+    [Tooltip("掴み中の上昇の速さを決めるグラフ。横軸＝上昇の進行度（0＝掴んだ瞬間／1＝上昇時間(grabLiftFrames)が経過した時点）、縦軸＝移動の進み具合（0＝掴んだ位置／1＝固定位置）。\n" +
+             "直線なら一定速度。最初が急で後半がゆるやかなカーブなら「ぐいっと持ち上げてゆっくり止まる」、逆なら「ゆっくり始まって加速」になる。\n" +
+             "縦軸が1を超える形にすると、固定位置を行き過ぎてから戻る動きも作れる。両端は(0,0)→(1,1)のままにするのが基本。")]
+    [SerializeField] AnimationCurve grabLiftCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
     [Tooltip("相手が固定位置に到達してから、その位置で固定し続けるフレーム数（60F=1秒）。\n" +
              "※掴み拘束の全体の長さ ＝ 上昇時間(grabLiftFrames) ＋ この固定時間。この時間が終わると投げ飛ばし／投げ不成立の判定に入る。\n" +
              "※掴まれた側が脱出に成功した場合は、この時間を待たずに解除される。")]
@@ -5140,7 +5144,17 @@ public class Player : MonoBehaviour
 
         Vector3 holdPos = grabber.transform.position + grabber.transform.rotation * grabber.grabHoldOffset;
         float t = grabber.grabLiftFrames <= 0 ? 1f : Mathf.Clamp01((float)grabLiftElapsed / grabber.grabLiftFrames);
-        transform.position = Vector3.Lerp(grabLiftStartPos, holdPos, t);
+        if (t >= 1f)
+        {
+            // 上昇時間が終わったら、グラフの形に関わらず固定位置にぴったり固定する
+            transform.position = holdPos;
+            return;
+        }
+
+        // ★追加：掴んでいる側のInspectorのグラフ（grabLiftCurve）で上昇の速さを調整する。
+        //   グラフが未設定（キーが無い）なら従来どおり一定速度。縦軸が0～1の外に出ても動くようLerpUnclampedを使う。
+        float progress = (grabber.grabLiftCurve != null && grabber.grabLiftCurve.length > 0) ? grabber.grabLiftCurve.Evaluate(t) : t;
+        transform.position = Vector3.LerpUnclamped(grabLiftStartPos, holdPos, progress);
     }
 
     // ★追加：持ち上げを終了し、Rigidbodyを元の状態へ戻す（脱出・投げ飛ばし・吹き飛びの直前に呼ぶ）。
