@@ -52,6 +52,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Sprk2
       objectReference: {fileID: 0}
+    - target: {fileID: 2263501328017317417, guid: f7bfdc150271c9844b0dce4dd0659200, type: 3}
+      propertyPath: m_Layer
+      value: 14
+      objectReference: {fileID: 0}
+    - target: {fileID: 5874796310266808560, guid: f7bfdc150271c9844b0dce4dd0659200, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 07bf468b1a440f44ca12f812b0985eb9, type: 2}
     - target: {fileID: 6897903952467720368, guid: f7bfdc150271c9844b0dce4dd0659200, type: 3}
       propertyPath: moveWithTransform
       value: 1

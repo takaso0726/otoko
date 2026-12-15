@@ -2134,8 +2134,8 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   rebornChargeEffectLifetime: 1.5
-  rebornFinalEffectPrefab: {fileID: 8049100662646873597, guid: 1c13b6b46e977a54fb134a759726e7ba, type: 3}
-  rebornFinalEffectPrefab_Ground: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
+  rebornFinalEffectPrefab: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
+  rebornFinalEffectPrefab_Ground: {fileID: 8309040845925778830, guid: e0a6109665660664d90c00be28b6fcc0, type: 3}
   rebornFinalEffectScale: 10
   rebornFinalEffectLifetime: 3
   downStartTrigger: Down-start
