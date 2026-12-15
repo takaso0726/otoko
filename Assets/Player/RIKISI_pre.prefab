@@ -2006,6 +2006,10 @@ MonoBehaviour:
   bodyHitboxObjectName: body
   bodySpecialDashSpeed: 50.31
   bodyKickDashSpeed: 20
+  kickSuperArmor: 1
+  kickArmorStartFrame: 0
+  kickArmorMaxHits: 1
+  kickArmorDamageRate: 1
   throwFrames: 90
   throwAtk: 20
   throwStunFrames: 30
@@ -2207,6 +2211,9 @@ MonoBehaviour:
   overheadLabel1PColor: {r: 0.15, g: 0.45, b: 1, a: 1}
   overheadLabel2PColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
   overheadLabelCpuColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  overheadLabelFadeOut: 1
+  overheadLabelHoldSeconds: 2
+  overheadLabelFadeSeconds: 1
   isResultMode: 0
   autoDetectResultScene: 1
   enableBananaKey: 1

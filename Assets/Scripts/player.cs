@@ -511,6 +511,17 @@ public class Player : MonoBehaviour
              "※「少し前に出る」程度なら2～4程度から調整。止まるまでの距離はRigidbodyのDragや地面の摩擦に左右される。")]
     [SerializeField] float bodyKickDashSpeed = 3f;
 
+    [Header("【キャラ固有】力士用：通常キックのスーパーアーマー")]
+    [Tooltip("ONにすると、通常キックを出している間（発生～持続。硬直に入ると解除）に攻撃を受けても、やられ・ヒットストップ・ノックバックで技が中断されない。ダメージは受ける。\n" +
+             "※この一撃でHPが0になる場合はアーマーは効かず、通常どおりダウンする。\n※上キック／下キックは対象外。力士のみONにしてください。")]
+    [SerializeField] bool kickSuperArmor = false;
+    [Tooltip("キックを出してから、アーマーが効き始めるまでのフレーム数（60F=1秒）。0なら出した瞬間から効く。")]
+    [SerializeField] int kickArmorStartFrame = 0;
+    [Tooltip("1回のキックで受け止められる被弾の回数。この回数を超えて受けた攻撃では、通常どおり技が中断される。0なら回数制限なし。")]
+    [SerializeField] int kickArmorMaxHits = 1;
+    [Tooltip("アーマー中に受けるダメージの倍率。1＝通常どおり／0.5＝半減／0＝ノーダメージ。")]
+    [SerializeField, Range(0f, 1f)] float kickArmorDamageRate = 1f;
+
     //=====================================================
     // ■ 10 【投げ】投げ・掴み・脱出
     //=====================================================
@@ -780,6 +791,10 @@ public class Player : MonoBehaviour
     [Tooltip("ONにすると、自分がダウン中（根性復活チャレンジ中）の間、相手キャラクターを完全に非表示にする。\n" +
              "ダウン時のクローズアップカメラに相手が被るのを防ぐ。復活・死亡・同時ダウンになると再表示される。")]
     [SerializeField] bool hideOpponentWhileDown = true;
+    [Tooltip("ONにすると、相手がダウン中（根性復活チャレンジ中）の間、ダウンしていない側は操作・行動ができなくなる。\n" +
+             "ダウンした側は連打・漢気復活ができる。復活／死亡で相手のダウンが終われば、止まっていた側も動けるようになる。\n" +
+             "同時ダウン中は、両者ともダウンしているので止まらず、どちらも連打できる。")]
+    [SerializeField] bool freezeWhileOpponentDown = true;
 
     [Header("【ダウン・復活】同時ダウン時のUI")]
     [Tooltip("同時ダウン中は、カメラの引き（クローズアップ）をせず通常カメラのままにし、\n" +
@@ -940,6 +955,12 @@ public class Player : MonoBehaviour
     [SerializeField] Color overheadLabel1PColor = new Color(0.15f, 0.45f, 1f, 1f);   // 1P：青
     [SerializeField] Color overheadLabel2PColor = new Color(0.9f, 0.15f, 0.15f, 1f);  // 2P：赤
     [SerializeField] Color overheadLabelCpuColor = new Color(0.5f, 0.5f, 0.5f, 1f);  // CPU：灰
+    [Tooltip("ONにすると、開始時に札を表示したあと、時間をかけてフェードアウトして消える（以降は出ない）。OFFなら従来どおり出しっぱなし。")]
+    [SerializeField] bool overheadLabelFadeOut = true;
+    [Tooltip("開始演出（Player.IsIntroLocked）が終わって戦闘が始まってから、札を完全に表示したままにする秒数。開始演出の最中は常に表示される。")]
+    [SerializeField] float overheadLabelHoldSeconds = 2.0f;
+    [Tooltip("表示し続けた後、札が透明になるまでにかける秒数。")]
+    [SerializeField] float overheadLabelFadeSeconds = 1.0f;
 
     //=====================================================
     // ■ 16 【リザルト】リザルト画面モード
@@ -1335,6 +1356,20 @@ public class Player : MonoBehaviour
 
           rb.AddForce(dashDir.normalized * bodyKickDashSpeed, ForceMode.VelocityChange);
           DLog($"[{PlayerName}] キックの前進 dir={dashDir.normalized} speed={bodyKickDashSpeed}");
+     }
+
+     // ★追加：力士用。通常キックのスーパーアーマーが効いているか。
+     //   通常キック（Kick状態）の発生～持続の間だけtrue。硬直（Recovery）に入ると解除される。
+     int kickArmorHitsAbsorbed; // 今のキックで、アーマーで受け止めた被弾の回数（キックを出すたびに0へ戻す）
+
+     bool IsKickArmorActive()
+     {
+          if (!kickSuperArmor) return false;
+          if (currentState != PlayerState.Kick) return false;
+          if (attackPhase == AttackPhase.Recovery) return false;
+          if (attackElapsedFrames < kickArmorStartFrame) return false;
+          if (kickArmorMaxHits > 0 && kickArmorHitsAbsorbed >= kickArmorMaxHits) return false;
+          return true;
      }
 
      // FrameMeterが読む公開プロパティ
@@ -2320,6 +2355,7 @@ public class Player : MonoBehaviour
     void Update()
     {
         AdvanceFrameClock(); // ★追加：60fps固定の論理フレームを進める（各タイマーはframeStep分だけ減らす）
+        TickOverheadLabelFade(); // ★追加：頭上の札（1P／2P／CPU）のフェードアウト用タイマー
         if (isDummy) TickDummyAutoRefill(); // ★追加：ダミー（的）のHPが尽きていたら全回復する
         SyncIdleAnimation(); // ★追加：Idle状態の時だけAnimatorの"Idle"をtrueにする（取りこぼし防止の保険）
         SyncIdleFacingAnimation(); // ★追加：待機アニメーションを左向き／右向きで分けるため、現在の向きをAnimatorへ渡す
@@ -2542,6 +2578,26 @@ public class Player : MonoBehaviour
             return;
         }
 
+        // ★追加：相手がダウン中（根性復活チャレンジ中）の間は、ダウンしていない側は操作・状態更新を止める。
+        //   ダウンした側は、この判定の対象外（連打・復活の処理はそのまま動く）。
+        if (IsFrozenByOpponentDown())
+        {
+            if (!frozenByOpponentDownApplied)
+            {
+                // 止まる瞬間に、攻撃動作の途中なら当たり判定を消して待機へ戻し、歩きアニメが残らないようにする
+                frozenByOpponentDownApplied = true;
+                CancelAttackForFreeze();
+                if (currentState == PlayerState.Move)
+                {
+                    StopMoveAnimation();
+                    currentState = PlayerState.Idle;
+                }
+            }
+            ClearInputIntents();
+            return;
+        }
+        frozenByOpponentDownApplied = false;
+
         // HP判定・死亡処理は、コントローラーの有無に関係なく常に実行する
         if (HP <= 0 && !isResultMode) // ★リザルト画面モードではダウン／復活処理を行わない
         {
@@ -2643,6 +2699,17 @@ public class Player : MonoBehaviour
             activeReviveBuffEffect_Ground.transform.position = Player_pos;
         }
 
+    }
+
+    bool frozenByOpponentDownApplied; // 相手のダウンによる停止を開始済みか（止まる瞬間の後始末を1回だけ行うため）
+
+    // ★追加：相手がダウン中（KnockedDown）で、自分はダウンしていない時にtrue。
+    //   相手が死亡（Dead）した後や、復活した後はfalseに戻る。
+    bool IsFrozenByOpponentDown()
+    {
+        if (!freezeWhileOpponentDown || isResultMode || HP <= 0) return false;
+        if (enemyPlayer == null) return false;
+        return enemyPlayer.currentState == PlayerState.KnockedDown;
     }
 
     // LateUpdate: Update内の移動処理やRigidbodyによる物理移動（ジャンプ等）がすべて反映された後に、
@@ -3213,6 +3280,26 @@ public class Player : MonoBehaviour
     GUIStyle overheadLabelStyle;
     UnityEngine.Renderer[] overheadOwnRenderers;    // 自分の見た目のRenderer（キャラが表示中かの判定用）
 
+    // 開始演出が終わってからの経過秒数（札のフェードアウト用）。開始演出中は0のまま。
+    float overheadLabelElapsed;
+
+    // 毎フレームUpdateの先頭から呼ぶ。開始演出（IsIntroLocked）の間は0に戻し続け、終わってから秒数を数える。
+    // 開始演出の前にロックされていなくても、ロックされた時点で0に戻るので、演出中にフェードが進むことはない。
+    void TickOverheadLabelFade()
+    {
+        if (IsIntroLocked) overheadLabelElapsed = 0f;
+        else overheadLabelElapsed += Time.deltaTime;
+    }
+
+    // 札の透明度（1＝完全に表示／0＝消えた）。表示し続ける秒数のあと、フェード秒数かけて0へ。
+    float GetOverheadLabelAlpha()
+    {
+        if (!overheadLabelFadeOut) return 1f;
+        float fadeTime = Mathf.Max(overheadLabelFadeSeconds, 0.0001f);
+        float t = (overheadLabelElapsed - Mathf.Max(overheadLabelHoldSeconds, 0f)) / fadeTime;
+        return 1f - Mathf.Clamp01(t);
+    }
+
     void DrawOverheadLabels()
     {
         if (UnityEngine.Event.current.type != UnityEngine.EventType.Repaint) return;
@@ -3222,6 +3309,9 @@ public class Player : MonoBehaviour
         if (gameMNG != null && gameMNG.IsPauseMenuOpen) return; // GameMNGのポーズメニュー表示中
         if (overheadLabelHideWhenTimeScaleZero && Time.timeScale <= 0f) return; // timeScale=0方式のポーズ
 
+        float labelAlpha = GetOverheadLabelAlpha();
+        if (labelAlpha <= 0f) return; // フェードアウト済み
+
         // 自分（1P／2P、AI操作ならCPU）
         if (!(overheadLabelHideWhileDown && HP <= 0) && AnyBodyRendererVisible(this, ref overheadOwnRenderers))
         {
@@ -3230,7 +3320,7 @@ public class Player : MonoBehaviour
             if (isAiControlled) { text = "CPU"; color = overheadLabelCpuColor; }
             else if (IsRightSidePlayer()) { text = "2P"; color = overheadLabel2PColor; }
             else { text = "1P"; color = overheadLabel1PColor; }
-            DrawOverheadLabel(GetOverheadAnchor(transform, animator), text, color);
+            DrawOverheadLabel(GetOverheadAnchor(transform, animator), text, color, labelAlpha);
         }
     }
 
@@ -3282,7 +3372,7 @@ public class Player : MonoBehaviour
     }
 
     // 札を1枚描く。worldAnchorが札の下端中央。色付きの板に白文字、黒い縁取り。
-    void DrawOverheadLabel(Vector3 worldAnchor, string text, Color color)
+    void DrawOverheadLabel(Vector3 worldAnchor, string text, Color color, float alpha = 1f)
     {
         UnityEngine.Camera cam = GetOverheadCamera();
         if (cam == null) return;
@@ -3314,14 +3404,15 @@ public class Player : MonoBehaviour
         float x = sp.x - w * 0.5f;
         float y = (Screen.height - sp.y) - h; // 札の下端中央を、頭上の点に合わせる
 
+        // 縁取り・板・文字のすべてに同じ透明度をかける（文字は白×GUI.colorなので、二重に薄くならない）
         Color prev = GUI.color;
-        GUI.color = Color.black; // 縁取り
+        GUI.color = new Color(0f, 0f, 0f, alpha); // 縁取り
         GUI.DrawTexture(new Rect(x - border, y - border, w + border * 2f, h + border * 2f), Texture2D.whiteTexture);
-        GUI.color = color;       // 板
+        GUI.color = new Color(color.r, color.g, color.b, color.a * alpha); // 板
         GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
-        GUI.color = prev;
-
+        GUI.color = new Color(1f, 1f, 1f, alpha); // 文字
         GUI.Label(new Rect(x, y, w, h), text, overheadLabelStyle);
+        GUI.color = prev;
     }
 
     void OnGUI()
@@ -4535,6 +4626,7 @@ public class Player : MonoBehaviour
             currentState = PlayerState.Kick;
             stateTimer = kickMissFrames;
             currentAttackMissFrames = kickMissFrames;
+            kickArmorHitsAbsorbed = 0; // ★追加：スーパーアーマーの受け止め回数をリセット
             animator.SetTrigger("Kick");
             SetAttackSe(kickSe);
             // ★変更：力士用の前進は通常キックのみ。BeginAttackTiming（発生0Fだと内部で即発動）より前に予約する
@@ -6298,10 +6390,26 @@ public class Player : MonoBehaviour
         {
             // ガードしていない状態で被弾した場合の処理
             guardComboCount = 0;
+
+            // ★追加：力士の通常キックのスーパーアーマー。効いている間は、やられ・ヒットストップ・ノックバックを無視して技を続ける。
+            //   ただし、この一撃でHPが0になる場合はアーマーは効かない（ダウンさせる）。
+            bool kickArmored = false;
+            int takenDamage = attackerAtk;
+            if (IsKickArmorActive())
+            {
+                int armoredDamage = Mathf.RoundToInt(attackerAtk * Mathf.Clamp01(kickArmorDamageRate));
+                if (HP - armoredDamage > 0)
+                {
+                    kickArmored = true;
+                    takenDamage = armoredDamage;
+                    kickArmorHitsAbsorbed++;
+                    DLog($"[{PlayerName}] 通常キックのスーパーアーマーで被弾を受け止めた（{kickArmorHitsAbsorbed}回目 / ダメージ={armoredDamage}）");
+                }
+            }
             // ★変更：被弾アニメーションはここでは再生せず「予約」し、ヒットストップが終わった瞬間に1回だけ再生する
             //   （即座にTriggerを立てたうえでHeadHitも再生し直していたため、二重に再生されていた）。
             //   "Hit-front" = 前から攻撃された（相手が自分の正面にいる）／"Hit-back" = 後ろから攻撃された（相手が背後にいる）。
-            if (!playHeadHitStateDirectly)
+            if (!kickArmored && !playHeadHitStateDirectly)
             {
                 Transform hitAttackerTf = attackerPlayer.transform;
                 bool hasHitDir = hitAttackerTf != null;
@@ -6325,8 +6433,8 @@ public class Player : MonoBehaviour
                 int perAttackHitStop = attackerPlayer.GetCurrentHitStopFrames();
                 if (perAttackHitStop >= 0) appliedHitStop = perAttackHitStop;
             }
-            StartHitStop(appliedHitStop);
-            if (hitStopTimer <= 0)
+            if (!kickArmored) StartHitStop(appliedHitStop); // アーマー中はヒットストップなし
+            if (!kickArmored && hitStopTimer <= 0)
             {
                 // ヒットストップが無い設定の時は、そのまま今再生する（トリガーOFFならHeadHitを直接再生）
                 if (playHeadHitStateDirectly) PlayHeadHitDirect();
@@ -6337,7 +6445,7 @@ public class Player : MonoBehaviour
             //   攻撃者から離れる方向（Z軸）＋上方向へ飛ばす。
             //   ※CPU(Enemy)の攻撃は未対応（Enemy.cs側にも同様のGetCurrentKnockbackSetting()が必要）。
             //   ※この一撃でHPが0になる場合は、ダウン処理と干渉しないようノックバックしない。
-            if (isEnemyPlayerAttack && HP - attackerAtk > 0)
+            if (!kickArmored && isEnemyPlayerAttack && HP - attackerAtk > 0)
             {
                 KnockbackSetting knockback = attackerPlayer.GetCurrentKnockbackSetting();
                 if (knockback != null && (knockback.horizontalSpeed != 0f || knockback.upSpeed != 0f))
@@ -6349,7 +6457,7 @@ public class Player : MonoBehaviour
 
             // ★追加：やられ状態（行動不能）。攻撃者の技ごとの「やられ状態の時間」だけ動けなくする。
             //   ※CPU(Enemy)の攻撃は未対応（Enemy.csにGetCurrentStunFrames()相当が必要）。
-            if (isEnemyPlayerAttack)
+            if (isEnemyPlayerAttack && !kickArmored) // アーマー中はやられ状態にならない
             {
                 ApplyStun(attackerPlayer.GetCurrentStunFrames(), HP - attackerAtk <= 0);
             }
@@ -6380,8 +6488,8 @@ public class Player : MonoBehaviour
                 EffectDLog($"[{PlayerName}] 被弾擬音エフェクト発生 pos={hitPoint}");
             }
 
-            HP -= attackerAtk;
-            RecordDamage(attackerAtk, attackerAtkBase, "通常被弾"); // F10表示用
+            HP -= takenDamage;
+            RecordDamage(takenDamage, attackerAtkBase, kickArmored ? "スーパーアーマー" : "通常被弾"); // F10表示用
         }
 
         //UIにHPを減らすように指示
