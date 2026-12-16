@@ -2013,6 +2013,11 @@ MonoBehaviour:
   throwFrames: 90
   throwAtk: 20
   throwStunFrames: 30
+  throwTiming:
+    startupFrames: 4
+    activeFrames: 30
+  throwMissFrames: 31
+  throwHitFrames: 30
   throwHitbox:
     head: 0
     body: 0

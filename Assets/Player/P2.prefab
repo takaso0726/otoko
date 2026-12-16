@@ -2017,6 +2017,11 @@ MonoBehaviour:
   throwFrames: 90
   throwAtk: 20
   throwStunFrames: 30
+  throwTiming:
+    startupFrames: 4
+    activeFrames: 15
+  throwMissFrames: 31
+  throwHitFrames: 30
   throwHitbox:
     head: 0
     body: 0
@@ -2255,6 +2260,7 @@ MonoBehaviour:
   downArrowAnimation:
     animationName: Anim-Down
     useTrigger: 1
+  minThrownFrames: 10
 --- !u!54 &2130424214686890801
 Rigidbody:
   m_ObjectHideFlags: 0

@@ -533,6 +533,16 @@ public class Player : MonoBehaviour
              "着地した瞬間から数え始める。0だとやられ状態にならない。\n" +
              "※投げ不成立（掴みタイムアウト）で互いに吹き飛んだ場合は対象外。")]
     [SerializeField] int throwStunFrames = 30;
+    [Tooltip("投げの発生・持続（60F=1秒）。発生＝投げを出してから掴み判定がONになるまで。持続＝掴み判定がONの長さ（0なら投げ動作の終わりまでON）。\n" +
+             "※発生がthrowFrames以上だと掴めません。")]
+    [SerializeField] AttackTiming throwTiming = new AttackTiming();
+    [Tooltip("投げの【空振り時】の拘束フレーム数（60F=1秒）。投げを出してから、掴めなかった場合に次の行動ができるまでの合計。\n" +
+             "0なら従来どおり（throwFrames＋throwWhiffRecoveryFrames）。")]
+    [SerializeField] int throwMissFrames = 0;
+    [Tooltip("投げの【命中時】の拘束フレーム数（60F=1秒）。投げを出してから、投げ飛ばした側が次の行動ができるまでの合計。投げ飛ばした時点で超えていれば即座に行動可能。\n" +
+             "0なら従来どおり（throwReleaseRecoveryFrames）。")]
+    [SerializeField] int throwHitFrames = 0;
+    int throwStartFrame; // 投げを出したフレーム
     [Tooltip("★追加：投げ動作の間、当たり判定をONにする部位。ここでONになった部位が相手の体に接触した瞬間に掴みが成立する。\n" +
              "既定は左手・左前腕。※投げ中にONになるコライダーは、すべて「掴みの接触」として扱われ、ダメージは発生しない。")]
     [SerializeField] HitboxSetting throwHitbox = new HitboxSetting { leftHand = true, leftForeArm = true };
@@ -1287,25 +1297,34 @@ public class Player : MonoBehaviour
      int attackElapsedFrames;         // 技を出してからの経過フレーム（ヒットストップ中は進まない）
 
      // 技を出した時に呼ぶ（EnableAttackHitboxesの代わり）
-     void BeginAttackTiming(HitboxSetting hitbox, AttackTiming timing)
+     void BeginAttackTiming(HitboxSetting hitbox, AttackTiming timing, bool applyYankeeHead = true)
      {
+          pendingApplyYankeeHead = applyYankeeHead;
           pendingHitbox = hitbox;
           currentTiming = timing;
           attackElapsedFrames = 0;
           attackPhase = AttackPhase.Startup;
           if (timing == null || timing.startupFrames <= 0)
           {
-               EnableAttackHitboxes(hitbox);
+               EnableAttackHitboxes(hitbox, applyYankeeHead);
                attackPhase = AttackPhase.Active;
                TryFireSpecialDash(); // ★追加：発生0Fの必殺技は、出した瞬間に加速する
                TryFireKickDash();    // ★追加：発生0Fのキックは、出した瞬間に前進する（力士用）
           }
      }
 
+     bool pendingApplyYankeeHead = true; // ★追加：発生待ちの当たり判定にヤンキー用の一括追加を適用するか
+
      // TickBusyStateの中で毎フレーム呼ぶ
      void TickAttackTiming()
      {
           if (attackPhase == AttackPhase.None) return;
+          // ★追加：投げが中断・終了した後に、掴み判定が遅れてONにならないようにする
+          if (pendingHitbox == throwHitbox && (currentState != PlayerState.Throw || !throwReaching))
+          {
+               attackPhase = AttackPhase.None;
+               return;
+          }
           attackElapsedFrames += frameStep;
 
           int startup = currentTiming != null ? currentTiming.startupFrames : 0;
@@ -1313,7 +1332,7 @@ public class Player : MonoBehaviour
 
           if (attackPhase == AttackPhase.Startup && attackElapsedFrames >= startup)
           {
-               EnableAttackHitboxes(pendingHitbox);
+               EnableAttackHitboxes(pendingHitbox, pendingApplyYankeeHead);
                attackPhase = AttackPhase.Active;
                TryFireSpecialDash(); // ★追加：必殺技の発生が終わった瞬間に加速する
                TryFireKickDash();    // ★追加：キックの発生が終わった瞬間に前進する（力士用）
@@ -1378,7 +1397,18 @@ public class Player : MonoBehaviour
      {
           get
           {
-               if (currentState == PlayerState.Stunned) return MeterState.Stun;
+               // ★追加：掴まれ中・投げ飛ばされ中も、操作できないので「やられ」として表示する
+               if (currentState == PlayerState.Stunned || currentState == PlayerState.Grabbed
+                   || currentState == PlayerState.Thrown) return MeterState.Stun;
+               // ★追加：投げ（掴み）
+               if (currentState == PlayerState.Throw)
+               {
+                    if (throwInRecovery) return MeterState.Recovery;
+                    if (grabbedTarget != null) return MeterState.Grab;
+                    if (attackPhase == AttackPhase.Startup) return MeterState.Startup;
+                    if (attackPhase == AttackPhase.Active) return MeterState.Active;
+                    return MeterState.Recovery;
+               }
                bool attacking = currentState == PlayerState.Punch || currentState == PlayerState.Kick
                              || currentState == PlayerState.UpPunch || currentState == PlayerState.DownPunch || currentState == PlayerState.CrouchPunch
                              || currentState == PlayerState.UpKick || currentState == PlayerState.DownKick
@@ -4834,7 +4864,8 @@ public class Player : MonoBehaviour
         StopMoveAnimation();
 
         currentState = PlayerState.Throw;
-        stateTimer = throwFrames;
+        stateTimer = throwMissFrames > 0 ? throwMissFrames : throwFrames;
+        throwStartFrame = CurrentFrame;
         throwGrabbedThisThrow = false;   // ★追加：まだ掴めていない（掴めないまま終われば空振り）
         throwInRecovery = false;      // ★追加：後隙状態をリセット
         missSePlayedThisAttack = false;
@@ -4847,7 +4878,7 @@ public class Player : MonoBehaviour
         //   相手の体に触れた瞬間に掴みが成立する（相手側のOnTriggerEnter → OnGrabHitboxContact）。
         //   触れないまま投げ動作(throwFrames)が終われば空振りで、掴めなかった時と同じく何も起きずにIdleへ戻る。
         throwReaching = true;
-        EnableAttackHitboxes(throwHitbox, false); // 投げはヤンキー用P-Head一括追加の対象外（throwHitboxのheadで個別に設定）
+        BeginAttackTiming(throwHitbox, throwTiming, false); // ★変更：発生・持続に従う。投げはヤンキー用P-Head一括追加の対象外
         DLog($"[{PlayerName}] 投げ開始：投げの当たり判定設定の部位をON（接触した相手を掴む）");
     }
 
@@ -5264,6 +5295,9 @@ public class Player : MonoBehaviour
         animator.SetTrigger("Thrown-land"); // ★要Animator追加（任意）：着地モーション用トリガー。未設定でも動作に支障はない
     }
 
+    // 命中時の拘束フレーム（投げを出してからの合計）の残り
+    int RemainingThrowHitFrames() => Mathf.Max(throwHitFrames - (CurrentFrame - throwStartFrame), 0);
+
     // 現在の漢気ゲージで必殺技を発動できるかどうか
     bool CanUseSpecial()
     {
@@ -5489,7 +5523,7 @@ public class Player : MonoBehaviour
         if (CanCommitThrowNow)
         {
             ResolveThrowLaunch(); // 方向入力ありなので必ず「投げ成立」になる（grabbedTargetはnullに戻る）
-            stateTimer = Mathf.Min(stateTimer, throwReleaseRecoveryFrames); // 投げ飛ばしモーションぶんだけ硬直してからIdleへ戻る
+            stateTimer = throwHitFrames > 0 ? RemainingThrowHitFrames() : Mathf.Min(stateTimer, throwReleaseRecoveryFrames); // 投げ飛ばした後の硬直
             throwInRecovery = true; // ★追加：以降は後隙（硬直）として消化する
             return;
         }
@@ -5532,7 +5566,9 @@ public class Player : MonoBehaviour
             //   （方向入力なしの投げ不成立はThrown状態へ移るため、ここには入らない）
             if (currentState == PlayerState.Throw)
             {
-                int recovery = throwGrabbedThisThrow ? throwReleaseRecoveryFrames : throwWhiffRecoveryFrames;
+                int recovery = throwGrabbedThisThrow
+                    ? (throwHitFrames > 0 ? RemainingThrowHitFrames() : throwReleaseRecoveryFrames)
+                    : (throwMissFrames > 0 ? 0 : throwWhiffRecoveryFrames); // ミスフレーム指定時は合計に含まれる
                 if (recovery > 0)
                 {
                     throwInRecovery = true;

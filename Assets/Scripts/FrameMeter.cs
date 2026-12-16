@@ -9,7 +9,8 @@ public enum MeterState
     Startup,   // 緑：発生（技を出してから当たり判定がONになるまで）
     Active,    // 赤：攻撃用の当たり判定がONの間
     Recovery,  // 青：当たり判定が終わった後の硬直
-    Stun,      // 黄：相手の攻撃が当たった後のやられ硬直
+    Stun,      // 黄：やられ硬直（掴まれ中・投げ飛ばされ中も含む）
+    Grab,      // 紫：相手を掴んでいる間
 }
 
 // SF6風のフレームメーター（デバッグ用）。
@@ -47,7 +48,7 @@ public class FrameMeter : MonoBehaviour
     public Texture2D texActive;    // 赤箱（当たり判定ON）
     public Texture2D texRecovery;  // 青箱（硬直）
     public Texture2D texStun;      // 黄箱（やられ）
-    public Texture2D texExtra;     // 紫箱（今は未使用。用途が決まったら使う）
+    public Texture2D texExtra;     // 紫箱（掴み中）
     [Header("背景")]
     public Color backgroundColor = new Color(0f, 0f, 0f, 0.9f); // 一番後ろの板の色（アルファで透明度も変えられる）
     public float backgroundPadding = 8f;                        // 背景の余白
@@ -60,6 +61,7 @@ public class FrameMeter : MonoBehaviour
     static readonly Color cActive   = new Color(1.00f, 0.20f, 0.25f);
     static readonly Color cRecovery = new Color(0.20f, 0.50f, 1.00f);
     static readonly Color cStun     = new Color(1.00f, 0.95f, 0.10f);
+    static readonly Color cGrab     = new Color(0.70f, 0.30f, 0.95f);
     static readonly Color cEmpty    = new Color(0.12f, 0.12f, 0.12f);
 
     readonly List<MeterState> log1 = new List<MeterState>();
@@ -185,7 +187,7 @@ public class FrameMeter : MonoBehaviour
         float pad = backgroundPadding * sc;
 
         string legend = "<color=#8c8c8c>■灰 待機</color>  <color=#1ad973>■緑 発生</color>  <color=#ff3340>■赤 判定ON</color>  " +
-                        "<color=#3380ff>■青 硬直</color>  <color=#fff21a>■黄 やられ</color>";
+                        "<color=#3380ff>■青 硬直</color>  <color=#fff21a>■黄 やられ</color>  <color=#b34df2>■紫 掴み</color>";
         string info1 = "P1  " + BuildInfo(log1, log2);
         string info2 = "P2  " + BuildInfo(log2, log1);
 
@@ -254,6 +256,7 @@ public class FrameMeter : MonoBehaviour
             case MeterState.Active:   tex = texActive;   break;
             case MeterState.Recovery: tex = texRecovery; break;
             case MeterState.Stun:     tex = texStun;     break;
+            case MeterState.Grab:     tex = texExtra;    break;
             default:                  tex = texIdle;     break;
         }
         if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.StretchToFill);
@@ -276,6 +279,7 @@ public class FrameMeter : MonoBehaviour
             case MeterState.Active:   return cActive;
             case MeterState.Recovery: return cRecovery;
             case MeterState.Stun:     return cStun;
+            case MeterState.Grab:     return cGrab;
             default:                  return cIdle;
         }
     }
@@ -297,7 +301,7 @@ public class FrameMeter : MonoBehaviour
 
     static int FirstActive(List<MeterState> l)
     {
-        for (int i = 0; i < l.Count; i++) if (l[i] == MeterState.Active) return i;
+        for (int i = 0; i < l.Count; i++) if (l[i] == MeterState.Active || l[i] == MeterState.Grab) return i;
         return -1;
     }
 
