@@ -2047,7 +2047,7 @@ MonoBehaviour:
   mashHitEffectData: {fileID: 11400000, guid: de286e7f5553bf1418b0df8c98938742, type: 2}
   rebornChargeEffectPrefab: {fileID: 3283265707925685277, guid: d62650abe6878c1479923073951bb6bb, type: 3}
   rebornChargeEffectPrefab_Ground: {fileID: 8309040845925778830, guid: e0a6109665660664d90c00be28b6fcc0, type: 3}
-  rebornChargeEffectOffset: {x: 0, y: 2, z: 0.22}
+  rebornChargeEffectOffset: {x: 0, y: 1.6, z: 0.22}
   rebornChargeGroundY: 0.25
   rebornChargeScaleMin: 0.05
   rebornChargeScaleMax: 0.5
@@ -2115,14 +2115,14 @@ MonoBehaviour:
   reviveBuffEffectPrefab: {fileID: 7646870595137289849, guid: 68e933460506e1b4d9b5e8e5033e0aed, type: 3}
   reviveBuffEffectPrefab_Ground: {fileID: 4071785266033440036, guid: 3e8e5f6985c3f4c419ef9c6176185b7f, type: 3}
   reviveBuffEffectOffset: {x: 0, y: 0, z: 0}
-  showMashPrompt: 1
+  showMashPrompt: 0
   mashPromptText: "\u9F13\u52D5\u3092\u9AD8\u3081\u308D\uFF01\uFF01"
   mashPromptFontSize: 32
   mashPromptColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  showMashRemainingCount: 1
+  showMashRemainingCount: 0
   mashRemainingFontSize: 50
   mashRemainingColor: {r: 1, g: 1, b: 1, a: 1}
-  mashRemainingYRatio: 0.42
+  mashRemainingYRatio: 0.9
   showMashButtonImage: 1
   mashButtonNormalImage: {fileID: 2800000, guid: dede202d74af2c1408440f73c14f79b2, type: 3}
   mashButtonPressedImage: {fileID: 2800000, guid: 2d6f0bf8549ca4f44acdcfeaab20dc1f, type: 3}
