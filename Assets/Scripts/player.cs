@@ -5133,6 +5133,10 @@ public class Player : MonoBehaviour
 
     private int pendingThrowStunFrames = 0; // ★追加：投げで飛ばされた後、着地時に入るやられ状態のフレーム数
 
+    // ★追加：投げられた直後の地面接触を「着地」とみなさないための猶予（低い位置で投げられた時の誤判定対策）
+    [SerializeField] int minThrownFrames = 10;
+    private int thrownStartFrame = 0;
+
     // ★追加：投げ技によって、放物線状に吹き飛ばされる処理。掴んでいた相手から呼び出される。
     //   Rigidbodyに初速を与えるだけで、あとは重力(既存のJump同様の物理設定)に任せて放物線を描かせる。
     //   ★変更：投げ成立時（相手を飛ばす）だけでなく、投げ不成立時にお互いが後方へ吹き飛ぶ演出
@@ -5151,6 +5155,7 @@ public class Player : MonoBehaviour
         isGuarding = false;
 
         currentState = PlayerState.Thrown;
+        thrownStartFrame = CurrentFrame; // ★追加：吹き飛び開始のフレームを記録
         grabbingPlayer = null;
 
         animator.SetTrigger(animTrigger); // 飛んでいる間の専用アニメーション（Grabbedとは別のモーション）
@@ -6233,7 +6238,8 @@ public class Player : MonoBehaviour
             //   （この場合の着地アニメーションは、LandFromThrow内の"Thrown-land"が担当するので"Land"は立てない）
             if (currentState == PlayerState.Thrown)
             {
-                LandFromThrow();
+                // ★変更：投げられた直後の接触は無視する（地面に落ちるまで操作不可のままにする）
+                if (CurrentFrame - thrownStartFrame >= minThrownFrames) LandFromThrow();
             }
             // ★追加：ジャンプ・ノックバック等で空中にいた状態から地面に着地したら、
             //   着地アニメーションを再生したいフラグ（Trigger "Land"）を立てる。
@@ -6246,6 +6252,17 @@ public class Player : MonoBehaviour
                 DLog($"[{PlayerName}] 着地：Landフラグを立てました");
             }
         }
+    }
+
+    // ★追加：猶予中の接触を無視した後、そのまま地面に接し続けた場合でも着地できるようにする（操作不能のまま固まるのを防ぐ）
+    void OnCollisionStay(Collision other)
+    {
+        if (currentState != PlayerState.Thrown) return;
+        if (!other.gameObject.CompareTag("Ground")) return;
+        if (CurrentFrame - thrownStartFrame < minThrownFrames) return;
+
+        Jumpflag = true;
+        LandFromThrow();
     }
 
     // トリガー判定の当たり判定に何かが接触した時に呼ばれる。敵の攻撃を受けた時の処理を行う

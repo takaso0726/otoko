@@ -1724,7 +1724,7 @@ MonoBehaviour:
   actionSeVolume: 1
   missHitEffectData: {fileID: 11400000, guid: 182479a3e4175444d9090102939c91b9, type: 2}
   punchHitEffectData: {fileID: 11400000, guid: 8772ce0eb28849c4abaede33a1153937, type: 2}
-  punchAtk: 10
+  punchAtk: 20
   punchMissFrames: 27
   punchHitFrames: 26
   punchStunFrames: 5
@@ -1895,7 +1895,7 @@ MonoBehaviour:
     leftFoot: 0
   kickTiming:
     startupFrames: 17
-    activeFrames: 15
+    activeFrames: 25
   kickMultiHit:
     allowMultiHit: 0
     maxHitCount: 1
@@ -1931,7 +1931,7 @@ MonoBehaviour:
     allowMultiHit: 0
     maxHitCount: 1
   upKickSe: {fileID: 8300000, guid: b5078d7ec23a0a540bdb9f64a851f441, type: 3}
-  downKickAtk: 20
+  downKickAtk: 45
   downKickMissFrames: 15
   downKickHitFrames: 15
   downKickStunFrames: 12
@@ -1962,7 +1962,7 @@ MonoBehaviour:
     allowMultiHit: 0
     maxHitCount: 1
   downKickSe: {fileID: 8300000, guid: 89ca68a0d355e7e4ab853f080abcba7e, type: 3}
-  specialRequiredGauge: 100
+  specialRequiredGauge: 500
   specialGaugeCost: 100
   specialFrames: 180
   specialAtk: 300
@@ -1992,7 +1992,7 @@ MonoBehaviour:
     activeFrames: 0
   specialMultiHit:
     allowMultiHit: 1
-    maxHitCount: 5
+    maxHitCount: 1
   specialHitCooldownFrames: 6
   specialSe: {fileID: 0}
   specialEffectPrefab: {fileID: 1101930952765147975, guid: aa7cae11511d77b4caf98876930e23f2, type: 3}
@@ -2251,6 +2251,7 @@ MonoBehaviour:
   downArrowAnimation:
     animationName: Anim-Down
     useTrigger: 1
+  minThrownFrames: 10
 --- !u!54 &409542100853471526
 Rigidbody:
   m_ObjectHideFlags: 0
