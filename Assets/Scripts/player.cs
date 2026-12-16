@@ -3342,6 +3342,9 @@ public class Player : MonoBehaviour
     // 札を描くカメラ。演出カメラ（FightingCameraController）が付いているカメラを優先し、無ければMainCamera。
     UnityEngine.Camera GetOverheadCamera()
     {
+        // 根性復活用カメラが映っている間は、そのカメラを基準に札を描く
+        if (fightingCamera != null && fightingCamera.ActiveRebornCamera != null) return fightingCamera.ActiveRebornCamera;
+
         if (overheadCamera != null && overheadCamera.isActiveAndEnabled) return overheadCamera;
 
         overheadCamera = null;

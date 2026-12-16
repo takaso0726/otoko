@@ -248,6 +248,29 @@ public class FightingCameraController : MonoBehaviour
              "ON：従来どおり、立ち上がりの瞬間に180度回り込む（上の「立ち上がり180度バレットタイム」の設定を使う）。")]
     public bool rebornStandUpOrbitEnabled = false;
 
+    [Header("根性復活演出（カメラ角度）")]
+    [Tooltip("ダウン中（連打中）のカメラ角度（度）。\n" +
+             "X：上下（＋で上から見下ろす／−で下から見上げる）\n" +
+             "Y：左右の回り込み（rebornCloseUpAngleに加算）\n" +
+             "Z：画面の傾き")]
+    public Vector3 rebornDownCameraAngle = Vector3.zero;
+
+    [Tooltip("復活後の引きの画のカメラ角度（度）。X/Y/Zの意味はダウン中と同じ")]
+    public Vector3 rebornHoldCameraAngle = Vector3.zero;
+
+    [Header("根性復活演出（専用カメラ）")]
+    [Tooltip("ON：根性復活の演出中だけ専用カメラを生成して映し、終わったら破棄してメインカメラに戻す。\n" +
+             "OFF：従来どおりメインカメラ自体を動かす。")]
+    public bool rebornUseSeparateCamera = true;
+
+    /// <summary>根性復活用に生成したカメラ。演出中でなければnull</summary>
+    public Camera ActiveRebornCamera => _rebornCamera != null && _rebornCamera.enabled ? _rebornCamera : null;
+
+    private Camera _rebornCamera;
+
+    // 復活演出で動かすTransform（専用カメラがあればそれ、無ければメインカメラ自身）
+    private Transform RebornView => _rebornCamera != null ? _rebornCamera.transform : transform;
+
     // 内部状態
     private Vector3 _velocityPos;   // SmoothDamp用
     private float _velocityZoom;    // SmoothDamp用（float）
@@ -409,6 +432,9 @@ public class FightingCameraController : MonoBehaviour
         // CPU戦などで登録漏れがあっても、タグでプレイヤー／エネミーを拾えるようにする（OFFなら何もしない）
         AutoRegisterTick();
 
+        // 被弾カメラはメインカメラを使うので、その間は復活用カメラを一時的に切る
+        if (_rebornCamera != null) _rebornCamera.enabled = !_isGuardImpactMode;
+
         // 仁王立ちで攻撃を受け止めた直後は、最優先でローアングルの被弾カメラを処理する
         if (_isGuardImpactMode)
         {
@@ -420,21 +446,24 @@ public class FightingCameraController : MonoBehaviour
         if (_isRebornOrbitMode)
         {
             UpdateRebornOrbitCamera();
-            return;
+            // 専用カメラ使用中は、裏でメインカメラの通常追従を続ける（戻った時にズレないように）
+            if (_rebornCamera == null) return;
         }
 
         // 根性復活：復活後、キャラ正面の引きの画を数秒間映し続ける（回り込まない）
         if (_isRebornHoldMode)
         {
             UpdateRebornHoldCamera();
-            return;
+            // 専用カメラ使用中は、裏でメインカメラの通常追従を続ける（戻った時にズレないように）
+            if (_rebornCamera == null) return;
         }
 
         // 根性復活：ダウン中の連打演出（顔・拳クローズアップ〜引き）
         if (_isRebornCloseUpMode)
         {
             UpdateRebornCloseUpCamera();
-            return;
+            // 専用カメラ使用中は、裏でメインカメラの通常追従を続ける（戻った時にズレないように）
+            if (_rebornCamera == null) return;
         }
 
         // 勝敗が決まり、勝者へのフォーカス演出中の場合は専用の処理を行う
@@ -925,12 +954,56 @@ public class FightingCameraController : MonoBehaviour
     /// </summary>
     private void OnDisable()
     {
+        DestroyRebornCamera();
+
         if (_slowCoroutine != null)
         {
             StopCoroutine(_slowCoroutine);
             _slowCoroutine = null;
             Time.timeScale = _normalTimeScale;
         }
+    }
+
+    /// <summary>
+    /// 根性復活用のカメラを生成する（生成済みなら何もしない）。
+    /// メインカメラと同じ位置・設定で作るので、そこから寄っていく動きになる。
+    /// </summary>
+    private void CreateRebornCamera()
+    {
+        if (!rebornUseSeparateCamera || _rebornCamera != null) return;
+
+        Camera main = GetComponent<Camera>();
+        if (main == null) main = GetComponentInChildren<Camera>();
+        if (main == null) return; // コピー元が無ければ従来どおりの動き
+
+        GameObject go = new GameObject("RebornCamera");
+        _rebornCamera = go.AddComponent<Camera>();
+        _rebornCamera.CopyFrom(main);
+        _rebornCamera.depth = main.depth + 1; // メインカメラより手前に描画する
+        go.transform.SetPositionAndRotation(transform.position, transform.rotation);
+
+        // URP/HDRPの追加設定（ポストプロセス等）はCopyFromでは写らないので個別にコピーする
+        foreach (var src in main.GetComponents<MonoBehaviour>())
+        {
+            if (src == null) continue;
+            System.Type type = src.GetType();
+            if (type.Name != "UniversalAdditionalCameraData" && type.Name != "HDAdditionalCameraData") continue;
+
+            Component dst = go.GetComponent(type);
+            if (dst == null) dst = go.AddComponent(type);
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(src), dst);
+        }
+
+        _rebornVelocityPos = Vector3.zero;
+    }
+
+    private void DestroyRebornCamera()
+    {
+        if (_rebornCamera == null) return;
+
+        _rebornCamera.enabled = false; // Destroyはフレーム末なので、先に描画を止める
+        Destroy(_rebornCamera.gameObject);
+        _rebornCamera = null;
     }
 
     /// <summary>
@@ -941,6 +1014,7 @@ public class FightingCameraController : MonoBehaviour
     {
         if (target == null) return;
 
+        CreateRebornCamera();
         _isRebornCloseUpMode = true;
         _isRebornOrbitMode = false;
         _isRebornHoldMode = false;
@@ -974,6 +1048,7 @@ public class FightingCameraController : MonoBehaviour
             return;
         }
 
+        CreateRebornCamera();
         _isRebornCloseUpMode = false;
         _isRebornOrbitMode = false;
         _isRebornHoldMode = true;
@@ -995,6 +1070,7 @@ public class FightingCameraController : MonoBehaviour
     {
         if (target == null) return;
 
+        CreateRebornCamera();
         _isRebornCloseUpMode = false;
         _isRebornOrbitMode = true;
         _isRebornHoldMode = false;
@@ -1002,7 +1078,7 @@ public class FightingCameraController : MonoBehaviour
         _rebornOrbitTimer = 0f;
 
         // 現在のカメラ位置を基準にした角度からスタートすることで、クローズアップから違和感なく繋がる
-        Vector3 toCam = transform.position - target.position;
+        Vector3 toCam = RebornView.position - target.position;
         toCam.y = 0f;
         _rebornOrbitStartAngle = Mathf.Atan2(toCam.x, toCam.z) * Mathf.Rad2Deg;
     }
@@ -1018,6 +1094,23 @@ public class FightingCameraController : MonoBehaviour
         _isRebornHoldMode = false;
         _rebornTarget = null;
         _rebornLevel = 0;
+        DestroyRebornCamera();
+    }
+
+    /// <summary>
+    /// 注視点を中心に、angle.x（上下）とangle.y（左右）だけ回り込んだカメラ位置を返す。
+    /// 注視点までの距離はdistanceのまま変わらない。
+    /// </summary>
+    private Vector3 CalculateRebornCameraPosition(Vector3 baseDir, float distance, Vector3 angle)
+    {
+        baseDir.y = 0f;
+        Vector3 horizontal = Quaternion.AngleAxis(angle.y, Vector3.up) * baseDir.normalized;
+
+        // 真上・真下ではLookAtが不安定になるので±89度まで
+        float pitch = Mathf.Clamp(angle.x, -89f, 89f) * Mathf.Deg2Rad;
+        Vector3 dir = horizontal * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);
+
+        return _rebornTarget.position + Vector3.up * rebornCloseUpHeight + dir * distance;
     }
 
     /// <summary>
@@ -1044,19 +1137,19 @@ public class FightingCameraController : MonoBehaviour
 
         // 真正面すぎない角度から、顔・拳あたりへ寄る
         Vector3 dir = Quaternion.AngleAxis(rebornCloseUpAngle, Vector3.up) * _rebornTarget.forward;
-        Vector3 desiredPos = _rebornTarget.position + dir.normalized * _rebornCurrentDistance;
-        desiredPos.y = _rebornTarget.position.y + rebornCloseUpHeight;
+        Vector3 desiredPos = CalculateRebornCameraPosition(dir, _rebornCurrentDistance, rebornDownCameraAngle);
 
-        transform.position = Vector3.SmoothDamp(
-            transform.position,
+        RebornView.position = Vector3.SmoothDamp(
+            RebornView.position,
             desiredPos,
             ref _rebornVelocityPos,
             rebornZoomSmoothTime
         );
 
         Vector3 lookAtTarget = _rebornTarget.position + Vector3.up * rebornCloseUpHeight;
-        transform.LookAt(lookAtTarget);
-        _smoothedLookAt = lookAtTarget;
+        RebornView.LookAt(lookAtTarget);
+        RebornView.Rotate(0f, 0f, rebornDownCameraAngle.z, Space.Self);
+        if (_rebornCamera == null) _smoothedLookAt = lookAtTarget;
     }
 
     /// <summary>
@@ -1073,19 +1166,19 @@ public class FightingCameraController : MonoBehaviour
 
         _rebornHoldTimer += Time.deltaTime;
 
-        Vector3 desiredPos = _rebornTarget.position + _rebornHoldDir * rebornPullBackDistance;
-        desiredPos.y = _rebornTarget.position.y + rebornCloseUpHeight;
+        Vector3 desiredPos = CalculateRebornCameraPosition(_rebornHoldDir, rebornPullBackDistance, rebornHoldCameraAngle);
 
-        transform.position = Vector3.SmoothDamp(
-            transform.position,
+        RebornView.position = Vector3.SmoothDamp(
+            RebornView.position,
             desiredPos,
             ref _rebornVelocityPos,
             rebornZoomSmoothTime
         );
 
         Vector3 lookAtTarget = _rebornTarget.position + Vector3.up * rebornCloseUpHeight;
-        transform.LookAt(lookAtTarget);
-        _smoothedLookAt = lookAtTarget;
+        RebornView.LookAt(lookAtTarget);
+        RebornView.Rotate(0f, 0f, rebornHoldCameraAngle.z, Space.Self);
+        if (_rebornCamera == null) _smoothedLookAt = lookAtTarget;
 
         if (_rebornHoldTimer >= _rebornHoldDuration)
         {
@@ -1116,11 +1209,11 @@ public class FightingCameraController : MonoBehaviour
         Vector3 pos = _rebornTarget.position + orbitOffset;
         pos.y = _rebornTarget.position.y + rebornOrbitHeight;
 
-        transform.position = pos;
+        RebornView.position = pos;
 
         Vector3 lookAtTarget = _rebornTarget.position + Vector3.up * rebornRoarLookAtHeight;
-        transform.LookAt(lookAtTarget);
-        _smoothedLookAt = lookAtTarget;
+        RebornView.LookAt(lookAtTarget);
+        if (_rebornCamera == null) _smoothedLookAt = lookAtTarget;
 
         if (t >= 1f)
         {
