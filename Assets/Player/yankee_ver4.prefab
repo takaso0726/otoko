@@ -1823,7 +1823,7 @@ MonoBehaviour:
     leftLeg: 0
     leftFoot: 0
   kickTiming:
-    startupFrames: 20
+    startupFrames: 10
     activeFrames: 20
   kickMultiHit:
     allowMultiHit: 0
@@ -1935,6 +1935,10 @@ MonoBehaviour:
   bodyHitboxObjectName: body
   bodySpecialDashSpeed: 8
   bodyKickDashSpeed: 3
+  kickSuperArmor: 0
+  kickArmorStartFrame: 0
+  kickArmorMaxHits: 1
+  kickArmorDamageRate: 1
   throwFrames: 90
   throwAtk: 20
   throwStunFrames: 30
@@ -2085,6 +2089,7 @@ MonoBehaviour:
   hideOpponentOnDualDownReborn: 1
   enableRebornReturnToSpawn: 1
   hideOpponentWhileDown: 1
+  freezeWhileOpponentDown: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75
@@ -2145,6 +2150,9 @@ MonoBehaviour:
   overheadLabel1PColor: {r: 0.15, g: 0.45, b: 1, a: 1}
   overheadLabel2PColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
   overheadLabelCpuColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  overheadLabelFadeOut: 1
+  overheadLabelHoldSeconds: 2
+  overheadLabelFadeSeconds: 1
   isResultMode: 0
   autoDetectResultScene: 1
   enableBananaKey: 1
