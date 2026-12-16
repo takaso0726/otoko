@@ -1050,15 +1050,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1982048428534878494, guid: 4a7ca614704ebcd43b64a903ba02925b, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.2
+      value: 0.20884
       objectReference: {fileID: 0}
     - target: {fileID: 1982048428534878494, guid: 4a7ca614704ebcd43b64a903ba02925b, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.2
+      value: 0.20884
       objectReference: {fileID: 0}
     - target: {fileID: 1982048428534878494, guid: 4a7ca614704ebcd43b64a903ba02925b, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.2
+      value: 0.20884
       objectReference: {fileID: 0}
     - target: {fileID: 1982048428534878494, guid: 4a7ca614704ebcd43b64a903ba02925b, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1145,7 +1145,8 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
-    m_RemovedGameObjects: []
+    m_RemovedGameObjects:
+    - {fileID: 4633991365614323821, guid: 4a7ca614704ebcd43b64a903ba02925b, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4a7ca614704ebcd43b64a903ba02925b, type: 3}
@@ -1719,6 +1720,10 @@ MonoBehaviour:
   bodyHitboxObjectName: body
   bodySpecialDashSpeed: 8
   bodyKickDashSpeed: 3
+  kickSuperArmor: 0
+  kickArmorStartFrame: 0
+  kickArmorMaxHits: 1
+  kickArmorDamageRate: 1
   throwFrames: 90
   throwAtk: 80
   throwStunFrames: 30
@@ -1860,6 +1865,7 @@ MonoBehaviour:
   hideOpponentOnDualDownReborn: 1
   enableRebornReturnToSpawn: 1
   hideOpponentWhileDown: 1
+  freezeWhileOpponentDown: 1
   enableDualDownLayout: 1
   dualDownLeftXRatio: 0.25
   dualDownRightXRatio: 0.75
@@ -1920,6 +1926,9 @@ MonoBehaviour:
   overheadLabel1PColor: {r: 0.15, g: 0.45, b: 1, a: 1}
   overheadLabel2PColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
   overheadLabelCpuColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  overheadLabelFadeOut: 1
+  overheadLabelHoldSeconds: 2
+  overheadLabelFadeSeconds: 1
   isResultMode: 0
   autoDetectResultScene: 1
   enableBananaKey: 1
