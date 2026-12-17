@@ -254,14 +254,14 @@ MonoBehaviour:
     spriteP1: {fileID: 0}
     spriteP2: {fileID: 21300000, guid: d4a30a30657bfa240833eca0562148ef, type: 3}
   - characterId: RIKISI_pre
-    spriteP1: {fileID: 0}
-    spriteP2: {fileID: 0}
+    spriteP1: {fileID: 21300000, guid: 2c4e5c68a8ae31340b3aea8aa7e5ea43, type: 3}
+    spriteP2: {fileID: 21300000, guid: 201173ccc93693e4db47b73a71375c22, type: 3}
   - characterId: yankee_ver4
     spriteP1: {fileID: 21300000, guid: 14f48ddf7d238a648acc6c39875d9b42, type: 3}
     spriteP2: {fileID: 21300000, guid: 8f4995b43dd901d428a1fa29d881cabb, type: 3}
   - characterId: macho_pre
-    spriteP1: {fileID: 21300000, guid: faeb20f1d1e22134fb946b5955eac29a, type: 3}
-    spriteP2: {fileID: 21300000, guid: 68a49ab5f6b2ec84fbe0a9611dd3c9d0, type: 3}
+    spriteP1: {fileID: 21300000, guid: 0c9a2f549ed95fa4ca70f3c5c6ef2091, type: 3}
+    spriteP2: {fileID: 21300000, guid: 1174ac6dc8f668e4ebff9259940ea3b1, type: 3}
   bgSpriteP1: {fileID: 21300000, guid: a9f8b687f50b1d94da43897f9e6c3076, type: 3}
   bgSpriteP2: {fileID: 21300000, guid: e2bd97c9be3f61644b6eaff12dd0909b, type: 3}
   characterSpriteP1: {fileID: 0}
@@ -2185,8 +2185,8 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  debugPlayer1Character: 2
-  debugPlayer2Character: 4
+  debugPlayer1Character: 0
+  debugPlayer2Character: 1
   debugSpawnKey: 102
   characterPrefabs:
   - characterName: Player1
