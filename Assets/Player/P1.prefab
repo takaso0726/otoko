@@ -1606,9 +1606,6 @@ PrefabInstance:
       addedObject: {fileID: 7923597241263927592}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 29dd0fc02d04a7447b40e484821a9f0d, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 7432704712244871212}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 29dd0fc02d04a7447b40e484821a9f0d, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 5361200534041497870}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 29dd0fc02d04a7447b40e484821a9f0d, type: 3}
       insertIndex: -1
@@ -2265,6 +2262,8 @@ MonoBehaviour:
   downArrowAnimation:
     animationName: Anim-Down
     useTrigger: 1
+  enableGrabColliderFollow: 1
+  grabColliderPadding: 0.2
   minThrownFrames: 10
 --- !u!54 &2376428352566718438
 Rigidbody:
@@ -2313,32 +2312,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.29
-  m_Height: 0.98
+  m_Height: 1.9
   m_Direction: 1
-  m_Center: {x: 0, y: 1.34, z: 0}
---- !u!136 &7432704712244871212
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6758519040437653269}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.29
-  m_Height: 0.9
-  m_Direction: 1
-  m_Center: {x: 0, y: 0.45, z: 0}
+  m_Center: {x: 0, y: 0.89, z: 0}
 --- !u!95 &5361200534041497870
 Animator:
   serializedVersion: 7
