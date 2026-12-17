@@ -1959,7 +1959,7 @@ MonoBehaviour:
     allowMultiHit: 0
     maxHitCount: 1
   downKickSe: {fileID: 8300000, guid: 89ca68a0d355e7e4ab853f080abcba7e, type: 3}
-  specialRequiredGauge: 500
+  specialRequiredGauge: 100
   specialGaugeCost: 100
   specialFrames: 180
   specialAtk: 300
@@ -2253,6 +2253,8 @@ MonoBehaviour:
   downArrowAnimation:
     animationName: Anim-Down
     useTrigger: 1
+  enableGrabColliderFollow: 1
+  grabColliderPadding: 0.2
   minThrownFrames: 10
 --- !u!54 &409542100853471526
 Rigidbody:

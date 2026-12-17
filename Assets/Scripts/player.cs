@@ -2296,6 +2296,7 @@ public class Player : MonoBehaviour
     public void OnL1(InputValue value)
     {
         if (!value.isPressed) return;
+        Debug.Log($"[必殺調査] {name} L1入力 state={currentState} HP={HP} gauge={kankiGauge}/{specialRequiredGauge} frozen={IsActionFrozen} result={isResultMode}", this);
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         // ★追加：ダウン中（HP<=0）のL1は必殺技ではなく「漢気復活」の要求として扱う
@@ -4078,6 +4079,7 @@ public class Player : MonoBehaviour
         // --- アクションボタン ---
         if (wantSpecial)
         {
+            Debug.Log($"[必殺調査] {name} 受付 canUse={CanUseSpecial()} cutIn={playSpecialCutIn}", this);
             if (CanUseSpecial())
             {
                 StartSpecialWithCutIn(); // ★変更：カットイン演出が終わってから技を放つ
@@ -5461,6 +5463,7 @@ public class Player : MonoBehaviour
     // 相手に左足の判定が当たった場合のみ、specialAtk（Inspector設定）のダメージを与える。
     void EnterSpecial()
     {
+        Debug.Log($"[必殺調査] {name} 発動 controller={(animator != null ? animator.runtimeAnimatorController : null)}", this);
         // ★修正：移動中に必殺技へ遷移した際、Moveアニメーション(bool)がONのまま残り、
         //   必殺技よりも移動が優先されているように見えてしまう不具合を解消する。
         StopMoveAnimation();
