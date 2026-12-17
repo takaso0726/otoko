@@ -211,6 +211,55 @@ public class FightingCameraController : MonoBehaviour
     [Tooltip("Volumeの重みが切り替わる速さ")]
     public float volumeWeightSmoothSpeed = 8f;
 
+    [Header("投げ飛ばし演出（キャラ周回カメラ）")]
+    [Tooltip("投げ飛ばした瞬間に、投げたキャラクターを中心にカメラが弧を描いて回り込む演出を行うかどうか")]
+    public bool throwOrbitEnabled = true;
+
+    [Tooltip("ONなら、後ろ投げのときは前投げと回る向きを反転する（行き・戻りとも）。OFFなら常に同じ基準で向きを決める")]
+    public bool throwOrbitReverseOnBackThrow = true;
+
+    [Tooltip("ONなら、投げたキャラと投げられたキャラの中間点を中心に回り、二人が画面に収まる距離まで自動で引く。OFFなら投げたキャラだけを中心にする")]
+    public bool throwOrbitFrameBoth = true;
+
+    [Tooltip("二人を収める距離の係数。（二人の間隔の半分）×この値 が最低限のカメラ距離になる。大きいほど余裕を持って引く")]
+    public float throwOrbitFitMultiplier = 1.8f;
+
+    [Tooltip("回り込みにかける時間（秒）")]
+    public float throwOrbitDuration = 1.0f;
+
+    [Tooltip("回り込む角度（度）。180＝キャラの正面側を通って反対側まで")]
+    public float throwOrbitAngle = 180f;
+
+    [Tooltip("回り込み終了時のキャラからの水平距離（m）。0以下なら演出開始時のカメラ距離のまま")]
+    public float throwOrbitRadius = 0f;
+
+    [Tooltip("回り込み中のカメラの高さ（キャラの足元からの高さ）。マイナスなら演出開始時の高さのまま")]
+    public float throwOrbitHeight = -1f;
+
+    [Tooltip("注視する高さ（キャラの足元からの高さ）")]
+    public float throwOrbitLookAtHeight = 1.2f;
+
+    [Tooltip("ONなら、回り込み中は煽り（ローアングル）にする。カメラを低い位置へ下げ、上を見上げる画角になる。throwOrbitHeight の設定よりこちらが優先される")]
+    public bool throwOrbitLowAngle = true;
+
+    [Tooltip("煽り時のカメラの高さ（二人のうち低い方の足元からの高さ）。小さいほど地面すれすれのローアングルになる")]
+    public float throwOrbitLowAngleHeight = 0.3f;
+
+    [Tooltip("煽り時に見上げる高さ（足元からの高さ）。カメラの高さとの差が大きいほど見上げる角度が強くなる")]
+    public float throwOrbitLowAngleLookAtHeight = 1.8f;
+
+    [Tooltip("回り込みの緩急。ONなら加速→減速（イーズイン・アウト）、OFFなら等速")]
+    public bool throwOrbitEase = true;
+
+    [Tooltip("回り込みが終わったあと、引きながら通常の追従位置へ戻るのにかける時間（秒）。0なら戻り演出なし")]
+    public float throwReturnDuration = 0.8f;
+
+    [Tooltip("ONなら、戻るときは来た弧を逆向きにたどって通常位置へ戻る（行きと同じ軌跡）。OFFなら位置を直線的に補間して戻る")]
+    public bool throwReturnOrbit = true;
+
+    [Tooltip("戻る途中でいちばん引く距離（m）。通常のカメラ距離に上乗せされ、戻り終わるまでに0へ収束する")]
+    public float throwReturnPullBackDistance = 3f;
+
     [Header("根性復活演出（リバースカム：クローズアップ〜引き）")]
     [Tooltip("ダウン直後、顔や拳へ寄る最短距離")]
     public float rebornCloseUpDistance = 0.8f;
@@ -292,6 +341,32 @@ public class FightingCameraController : MonoBehaviour
     private float _currentVolumeWeight = 0f;
     private Vector3 _guardImpactBaseDir; // 被弾直前（まだ通常モードの位置）に確定させた、映すべき水平方向
 
+    // 投げ飛ばし（キャラ周回）演出関連
+    private bool _isThrowOrbitMode = false;
+    private Transform _throwOrbitTarget;
+    private Transform _throwOrbitOther;    // 投げられた側（二人を映すための2人目）
+    private float _throwOrbitTimer;
+    private float _throwOrbitStartAngle;   // 開始時のカメラ方位（度。Atan2(x,z)基準）
+    private float _throwOrbitSweep;        // 回り込む角度（符号付き。正面側を通る向きに決定済み）
+    private float _throwOrbitStartRadius;
+    private float _throwOrbitEndRadius;
+    private float _throwOrbitStartHeight;  // 対象の足元からの高さ
+    private float _throwOrbitEndHeight;
+
+    // 投げ回り込み後の「引きながら通常位置へ戻る」演出関連
+    private bool _isThrowReturnMode = false;
+    private float _throwReturnTimer;
+    private float _throwReturnK;            // 0〜1の戻り進行度（イーズ済み）
+    private float _throwReturnExtra;        // 通常距離に上乗せする引き量
+    private Vector3 _throwReturnStartPos;
+    private Quaternion _throwReturnStartRot;
+    private Transform _throwReturnPivot;       // 戻りでも中心にするキャラ（回り込みと同じ）
+    private Transform _throwReturnOther;       // 戻りでも映す2人目
+    private float _throwReturnOrbitSweep;      // 行きで回った角度（符号付き）。戻りはこれを逆にたどる
+    private float _throwReturnStartAngle;      // 戻り開始時のpivotから見た方位（度）
+    private float _throwReturnStartRadius;
+    private float _throwReturnStartHeight;
+
     // 根性復活演出（リバースカム）関連
     private bool _isRebornCloseUpMode = false;
     private bool _isRebornOrbitMode = false;
@@ -352,7 +427,7 @@ public class FightingCameraController : MonoBehaviour
     /// </summary>
     private Vector3 GetDesiredCameraPosition()
     {
-        float distance = _currentDistance + GetJumpExtraDistance();
+        float distance = _currentDistance + GetJumpExtraDistance() + _throwReturnExtra;
 
         if (lockRotation)
         {
@@ -442,6 +517,13 @@ public class FightingCameraController : MonoBehaviour
             return;
         }
 
+        // 投げ飛ばし：投げたキャラの正面側を通って反対側まで、1秒かけて弧を描く
+        if (_isThrowOrbitMode)
+        {
+            UpdateThrowOrbitCamera();
+            return;
+        }
+
         // 根性復活：立ち上がった瞬間の180度バレットタイム回り込み
         if (_isRebornOrbitMode)
         {
@@ -470,6 +552,7 @@ public class FightingCameraController : MonoBehaviour
         if (_isFocusMode)
         {
             // 勝利演出中はジャンプ演出を解除して、フォーカス距離を優先する
+            CancelThrowReturn();
             UpdateJumpBlend(false);
             UpdateFocusCamera();
             return;
@@ -518,8 +601,18 @@ public class FightingCameraController : MonoBehaviour
             rotationSmoothTime
         );
 
+        // 投げ回り込み後の戻り中なら、引き量と進行度を更新する（目標位置の算出より前に行う）
+        if (_isThrowReturnMode) AdvanceThrowReturn();
+
         // 4. カメラ目標位置を算出（回転固定時は固定の向きを基準にする）
         Vector3 desiredCameraPos = GetDesiredCameraPosition();
+
+        if (_isThrowReturnMode)
+        {
+            // 5'. 回り込み終了位置から、（引きを挟みつつ）通常の追従位置へ補間して戻す
+            ApplyThrowReturn(desiredCameraPos);
+            return;
+        }
 
         // 5. カメラ位置をスムーズに移動
         transform.position = ClampToCameraBounds(
@@ -1219,6 +1312,280 @@ public class FightingCameraController : MonoBehaviour
         {
             ClearReborn();
         }
+    }
+
+    /// <summary>
+    /// 投げ飛ばした瞬間に呼び出す。pivot（投げたキャラ）を中心に、現在のカメラ位置から
+    /// pivotの正面側を通って反対側まで、throwOrbitDuration秒かけて弧を描くように移動する。
+    /// throwOrbitFrameBothがONで other を渡した場合は、二人の中間点を中心に回り、二人が収まる距離まで引く。
+    /// 呼び出し例（Player.ResolveThrowLaunch内）：fightingCamera.StartThrowOrbit(transform, grabbedTarget.transform, isBackThrow);
+    /// </summary>
+    /// <param name="pivot">回り込みの基準にするキャラクター（通常は投げた側。「正面」の判定に使う）</param>
+    /// <param name="other">投げられた側のキャラクター（nullなら pivot だけを映す）</param>
+    /// <param name="isBackThrow">後ろ投げならtrue。throwOrbitReverseOnBackThrowがONのとき、前投げと逆向きに回る</param>
+    public void StartThrowOrbit(Transform pivot, Transform other, bool isBackThrow = false)
+    {
+        if (!throwOrbitEnabled || pivot == null)
+        {
+            Debug.LogWarning("[FightingCameraController] StartThrowOrbit が呼ばれましたが、throwOrbitEnabled がOFFか pivot が null のため実行しません。");
+            return;
+        }
+        Debug.Log("[FightingCameraController] 投げ回り込み開始：" + pivot.name);
+
+        // 現在のカメラ位置を、pivotから見た水平方位・距離・高さとして記録する
+        Transform framed = throwOrbitFrameBoth ? other : null;
+        Vector3 toCam = transform.position - GetThrowOrbitCenter(pivot, framed);
+        Vector3 flat = new Vector3(toCam.x, 0f, toCam.z);
+        if (flat.sqrMagnitude < 0.01f)
+        {
+            // 真上などで方位が定まらない場合は、通常の基準方向（後方）から始める
+            flat = -pivot.forward * Mathf.Max(0.5f, _currentDistance);
+        }
+
+        float startAngle = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+        float frontAngle = Mathf.Atan2(pivot.forward.x, pivot.forward.z) * Mathf.Rad2Deg;
+
+        // 正面方向までの符号付き角度差。その向きへ回れば、必ず正面側を通過する
+        // （180度回る場合、開始位置から正面までは最大180度以内なので、弧の途中で正面を通る）
+        float toFront = Mathf.DeltaAngle(startAngle, frontAngle);
+        float dirSign = toFront >= 0f ? 1f : -1f;
+
+        // 後ろ投げは前投げと逆回りにする（戻りフェーズも_throwOrbitSweepの符号を引き継ぐので一緒に反転する）
+        if (isBackThrow && throwOrbitReverseOnBackThrow) dirSign = -dirSign;
+
+        _isThrowOrbitMode = true;
+        _throwOrbitTarget = pivot;
+        _throwOrbitOther = framed;
+        _throwOrbitTimer = 0f;
+        _throwOrbitStartAngle = startAngle;
+        _throwOrbitSweep = dirSign * Mathf.Abs(throwOrbitAngle);
+
+        _throwOrbitStartRadius = flat.magnitude;
+        _throwOrbitEndRadius = throwOrbitRadius > 0f ? throwOrbitRadius : _throwOrbitStartRadius;
+        _throwOrbitStartHeight = toCam.y;
+        _throwOrbitEndHeight = throwOrbitLowAngle
+            ? throwOrbitLowAngleHeight
+            : (throwOrbitHeight >= 0f ? throwOrbitHeight : _throwOrbitStartHeight);
+    }
+
+    /// <summary>投げ飛ばし回り込み演出を中断し、通常の追従モードへ戻す</summary>
+    public void ClearThrowOrbit()
+    {
+        _isThrowOrbitMode = false;
+        _throwOrbitTarget = null;
+        _throwOrbitOther = null;
+        _velocityPos = Vector3.zero; // 通常追従へ戻った時、SmoothDampの速度が残って跳ねないように
+    }
+
+    /// <summary>回り込みの中心。otherがあれば二人の中間点、無ければpivotの位置</summary>
+    private static Vector3 GetThrowOrbitCenter(Transform pivot, Transform other)
+    {
+        if (pivot == null) return other != null ? other.position : Vector3.zero;
+        if (other == null) return pivot.position;
+
+        // 水平は中間点。高さは低い方の足元に合わせる（投げられたキャラが宙を飛んでも、カメラの高さ基準が持ち上がらない）
+        Vector3 mid = (pivot.position + other.position) * 0.5f;
+        mid.y = Mathf.Min(pivot.position.y, other.position.y);
+        return mid;
+    }
+
+    /// <summary>回り込み終了時に見る高さ（煽りONなら見上げる高さ）</summary>
+    private float GetThrowOrbitEndLookHeight()
+    {
+        return throwOrbitLowAngle ? throwOrbitLowAngleLookAtHeight : throwOrbitLookAtHeight;
+    }
+
+    /// <summary>二人を画面に収めるために最低限必要な水平距離。other無しなら0（制限なし）</summary>
+    private float GetThrowOrbitRequiredRadius(Transform pivot, Transform other)
+    {
+        if (pivot == null || other == null) return 0f;
+        float halfGap = Vector3.Distance(pivot.position, other.position) * 0.5f;
+        return halfGap * throwOrbitFitMultiplier;
+    }
+
+    /// <summary>
+    /// 投げ飛ばし回り込みの毎フレーム更新処理
+    /// </summary>
+    private void UpdateThrowOrbitCamera()
+    {
+        if (_throwOrbitTarget == null)
+        {
+            ClearThrowOrbit();
+            return;
+        }
+
+        _throwOrbitTimer += Time.deltaTime;
+        float t = Mathf.Clamp01(_throwOrbitTimer / Mathf.Max(0.0001f, throwOrbitDuration));
+        float k = throwOrbitEase ? Mathf.SmoothStep(0f, 1f, t) : t;
+
+        float angle = _throwOrbitStartAngle + _throwOrbitSweep * k;
+        float rad = angle * Mathf.Deg2Rad;
+        float radius = Mathf.Lerp(_throwOrbitStartRadius, _throwOrbitEndRadius, k);
+        float height = Mathf.Lerp(_throwOrbitStartHeight, _throwOrbitEndHeight, k);
+
+        // 二人の間隔が開いたら、画面からはみ出さない距離まで引く
+        radius = Mathf.Max(radius, GetThrowOrbitRequiredRadius(_throwOrbitTarget, _throwOrbitOther));
+
+        Vector3 pivotPos = GetThrowOrbitCenter(_throwOrbitTarget, _throwOrbitOther);
+        transform.position = new Vector3(
+            pivotPos.x + Mathf.Sin(rad) * radius,
+            pivotPos.y + height,
+            pivotPos.z + Mathf.Cos(rad) * radius
+        );
+
+        // 煽りONなら、回り込みが進むにつれて注視点が上がり、見上げる角度がついていく
+        float lookHeight = Mathf.Lerp(throwOrbitLookAtHeight, GetThrowOrbitEndLookHeight(), k);
+        Vector3 lookAtTarget = pivotPos + Vector3.up * lookHeight;
+        transform.LookAt(lookAtTarget);
+
+        // 通常追従へ戻った時に注視点が飛ばないよう、内部状態も合わせておく
+        _smoothedLookAt = lookAtTarget;
+
+        if (t >= 1f)
+        {
+            BeginThrowReturn();
+        }
+    }
+
+    /// <summary>
+    /// 回り込み終了。戻り演出が有効なら、いまのカメラ位置・向きを起点に戻りフェーズへ移る。
+    /// </summary>
+    private void BeginThrowReturn()
+    {
+        Vector3 startPos = transform.position;
+        Quaternion startRot = transform.rotation;
+        Transform pivot = _throwOrbitTarget;
+        Transform other = _throwOrbitOther;
+        float orbitSweep = _throwOrbitSweep;
+
+        ClearThrowOrbit();
+
+        if (throwReturnDuration <= 0f) return;
+
+        _isThrowReturnMode = true;
+        _throwReturnTimer = 0f;
+        _throwReturnK = 0f;
+        _throwReturnExtra = 0f;
+        _throwReturnStartPos = startPos;
+        _throwReturnStartRot = startRot;
+        _currentLookAtVelocity = Vector3.zero;
+
+        // 来た弧を逆にたどるための起点（行きの終点）を記録する
+        _throwReturnPivot = pivot;
+        _throwReturnOther = other;
+        _throwReturnOrbitSweep = orbitSweep;
+        if (pivot != null)
+        {
+            Vector3 rel = startPos - GetThrowOrbitCenter(pivot, other);
+            _throwReturnStartAngle = Mathf.Atan2(rel.x, rel.z) * Mathf.Rad2Deg;
+            _throwReturnStartRadius = new Vector2(rel.x, rel.z).magnitude;
+            _throwReturnStartHeight = rel.y;
+        }
+    }
+
+    /// <summary>戻りフェーズを中断し、引き量を元に戻す</summary>
+    private void CancelThrowReturn()
+    {
+        _isThrowReturnMode = false;
+        _throwReturnExtra = 0f;
+        _throwReturnK = 0f;
+        _throwReturnPivot = null;
+        _throwReturnOther = null;
+    }
+
+    /// <summary>
+    /// 戻りフェーズの進行度と引き量を更新する。
+    /// 引き量は sin(π・t) で「0 → 最大 → 0」と動くので、離れながら戻り、戻り終わる頃には通常の距離になる。
+    /// </summary>
+    private void AdvanceThrowReturn()
+    {
+        _throwReturnTimer += Time.deltaTime;
+        float t = Mathf.Clamp01(_throwReturnTimer / Mathf.Max(0.0001f, throwReturnDuration));
+
+        _throwReturnK = Mathf.SmoothStep(0f, 1f, t);
+        _throwReturnExtra = throwReturnPullBackDistance * Mathf.Sin(t * Mathf.PI);
+    }
+
+    /// <summary>
+    /// 戻りフェーズの位置・回転を反映する。目標（通常の追従位置）はキャラの動きに合わせて毎フレーム変わるので、
+    /// 開始位置から「いまの目標位置」へ補間する。
+    /// </summary>
+    private void ApplyThrowReturn(Vector3 desiredCameraPos)
+    {
+        float k = _throwReturnK;
+
+        if (throwReturnOrbit && _throwReturnPivot != null)
+        {
+            ApplyThrowReturnOrbit(desiredCameraPos, k);
+        }
+        else
+        {
+            transform.position = ClampToCameraBounds(
+                Vector3.Lerp(_throwReturnStartPos, desiredCameraPos, k)
+            );
+
+            Quaternion targetRot = lockRotation
+                ? GetEffectiveLockedRotation()
+                : Quaternion.LookRotation(_smoothedLookAt - transform.position, Vector3.up);
+            transform.rotation = Quaternion.Slerp(_throwReturnStartRot, targetRot, k);
+        }
+
+        if (_throwReturnTimer >= throwReturnDuration)
+        {
+            // 通常追従へ引き継ぐ（SmoothDampの速度が残って跳ねないように）
+            CancelThrowReturn();
+            _velocityPos = Vector3.zero;
+        }
+    }
+
+    /// <summary>
+    /// 戻りフェーズを「来た軌跡の逆再生」として実行する。
+    /// 行きで回った角度を逆向きにたどって、行きの出発点の方位へ戻る。
+    /// 距離・高さは通常の追従位置へ補間する。
+    /// 行きの出発点と、いまの通常追従位置の方位がずれていた場合（キャラが動いた等）は、そのずれを戻りの間にならして吸収する。
+    /// </summary>
+    private void ApplyThrowReturnOrbit(Vector3 desiredCameraPos, float k)
+    {
+        Vector3 pivotPos = GetThrowOrbitCenter(_throwReturnPivot, _throwReturnOther);
+
+        // 戻り先（通常の追従位置）を、中心から見た方位・距離・高さで表す
+        Vector3 relTarget = desiredCameraPos - pivotPos;
+        float targetAngle = Mathf.Atan2(relTarget.x, relTarget.z) * Mathf.Rad2Deg;
+        float targetRadius = new Vector2(relTarget.x, relTarget.z).magnitude;
+        float targetHeight = relTarget.y;
+
+        // 行きの出発点の方位。戻りは、行きの終点（_throwReturnStartAngle）からここへ逆向きに戻る
+        float originAngle = _throwReturnStartAngle - _throwReturnOrbitSweep;
+        float drift = Mathf.DeltaAngle(originAngle, targetAngle);
+
+        float angle = _throwReturnStartAngle - _throwReturnOrbitSweep * k + drift * k;
+        float rad = angle * Mathf.Deg2Rad;
+        float radius = Mathf.Lerp(_throwReturnStartRadius, targetRadius, k);
+        float height = Mathf.Lerp(_throwReturnStartHeight, targetHeight, k);
+
+        // 戻り始めも二人が収まる距離を保ち、戻るにつれて通常カメラの距離へ明け渡す
+        radius = Mathf.Max(radius, GetThrowOrbitRequiredRadius(_throwReturnPivot, _throwReturnOther) * (1f - k));
+
+        Vector3 pos = new Vector3(
+            pivotPos.x + Mathf.Sin(rad) * radius,
+            pivotPos.y + height,
+            pivotPos.z + Mathf.Cos(rad) * radius
+        );
+        transform.position = ClampToCameraBounds(pos);
+
+        // 向き：最初はpivotを見続け、終盤にかけて通常の追従カメラの向きへ移行する
+        Vector3 pivotLook = pivotPos + Vector3.up * GetThrowOrbitEndLookHeight();
+        Vector3 lookPoint = Vector3.Lerp(pivotLook, _smoothedLookAt, k);
+        Vector3 toLook = lookPoint - transform.position;
+        Quaternion lookRot = toLook.sqrMagnitude > 0.0001f
+            ? Quaternion.LookRotation(toLook, Vector3.up)
+            : transform.rotation;
+
+        Quaternion followRot = lockRotation
+            ? GetEffectiveLockedRotation()
+            : Quaternion.LookRotation(_smoothedLookAt - transform.position, Vector3.up);
+
+        transform.rotation = Quaternion.Slerp(lookRot, followRot, k);
     }
 
     /// <summary>

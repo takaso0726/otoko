@@ -806,6 +806,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CameraController
   targets:
   - {fileID: 0}
+  - {fileID: 0}
   autoRegisterByTag: 0
   autoRegisterPlayerTag: Player
   autoRegisterEnemyTag: Enemy
@@ -855,6 +856,22 @@ MonoBehaviour:
   guardImpactVolume: {fileID: 832575518}
   guardImpactVolumeWeight: 1
   volumeWeightSmoothSpeed: 8
+  throwOrbitEnabled: 1
+  throwOrbitReverseOnBackThrow: 1
+  throwOrbitFrameBoth: 1
+  throwOrbitFitMultiplier: 1.8
+  throwOrbitDuration: 2
+  throwOrbitAngle: 130
+  throwOrbitRadius: 8
+  throwOrbitHeight: 0.5
+  throwOrbitLookAtHeight: 0
+  throwOrbitLowAngle: 1
+  throwOrbitLowAngleHeight: 0.3
+  throwOrbitLowAngleLookAtHeight: 3
+  throwOrbitEase: 1
+  throwReturnDuration: 0.8
+  throwReturnOrbit: 1
+  throwReturnPullBackDistance: 3
   rebornCloseUpDistance: 3.5
   rebornPullBackDistance: 5
   rebornCloseUpHeight: 1.4
@@ -1158,6 +1175,7 @@ GameObject:
   m_Component:
   - component: {fileID: 423841881}
   - component: {fileID: 423841882}
+  - component: {fileID: 423841883}
   m_Layer: 0
   m_Name: GaugeCircle1_P2
   m_TagString: Untagged
@@ -1206,6 +1224,23 @@ MonoBehaviour:
   maxImageToFront: 1
   overrideMaxSorting: 1
   maxSortingOrder: 100
+--- !u!114 &423841883
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 423841880}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee312dd58c1ee234881fdb0f373671a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KankiFlameUI
+  flameClip: {fileID: 32900000, guid: 7a623d593e9de544ab02af30784fe837, type: 3}
+  additiveShader: {fileID: 4800000, guid: 11b58d53bb3032d45a36c4c7202ddbc3, type: 3}
+  sizeScale: 1.3
+  offset: {x: -15, y: 0, z: 0}
+  flipHorizontal: 1
 --- !u!1 &429682747
 GameObject:
   m_ObjectHideFlags: 0
@@ -2150,7 +2185,7 @@ MonoBehaviour:
   - {fileID: 258853966309222975, guid: 8193c83dda0a31745a07444649c4f09e, type: 3}
   - {fileID: 6758519040437653269, guid: aa90d0cad5f0e2e49a621f84ddd6fc4d, type: 3}
   - {fileID: 5939530159737485577, guid: c5323318139c20442940e84b82dfc630, type: 3}
-  debugPlayer1Character: 1
+  debugPlayer1Character: 2
   debugPlayer2Character: 4
   debugSpawnKey: 102
   characterPrefabs:
@@ -3898,6 +3933,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1448599053}
   - component: {fileID: 1448599052}
+  - component: {fileID: 1448599054}
   m_Layer: 0
   m_Name: GaugeCircle1_P1
   m_TagString: Untagged
@@ -3946,6 +3982,23 @@ Transform:
   - {fileID: 143130563}
   m_Father: {fileID: 1846907281}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1448599054
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1448599051}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee312dd58c1ee234881fdb0f373671a8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KankiFlameUI
+  flameClip: {fileID: 32900000, guid: 7a623d593e9de544ab02af30784fe837, type: 3}
+  additiveShader: {fileID: 4800000, guid: 11b58d53bb3032d45a36c4c7202ddbc3, type: 3}
+  sizeScale: 1.3
+  offset: {x: 15, y: 0, z: 0}
+  flipHorizontal: 0
 --- !u!1 &1487192487
 GameObject:
   m_ObjectHideFlags: 0

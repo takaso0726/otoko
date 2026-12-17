@@ -60,6 +60,11 @@ public class KankiGaugeCircle : MonoBehaviour
     float targetRatio;   // 外部から指定された目標割合(0〜1)
     float displayRatio;  // 実際に表示に使っている割合(0〜1)。smoothFill時はここが徐々にtargetRatioへ近づく
 
+    // 炎エフェクト(KankiFlameUI)用：表示上のゲージが満タンか
+    public bool IsMax => displayRatio >= 1f;
+    // 炎の位置と大きさの基準
+    public RectTransform ArcRect => arcImage != null ? arcImage.rectTransform : (RectTransform)transform;
+
     void Awake()
     {
         // 初期状態は0%。Frameは背景として最初から表示され、Arcはfillamount=0で自動的に空の見た目になる。

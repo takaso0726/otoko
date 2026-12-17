@@ -2046,8 +2046,8 @@ MonoBehaviour:
   escapeReductionFramesPerInput: 9
   throwHorizontalSpeed: 9
   throwUpSpeed: 15
-  grabFailHorizontalSpeed: 3
-  grabFailUpSpeed: 3
+  grabFailHorizontalSpeed: 5
+  grabFailUpSpeed: 1
   throwInputStartDelayFrames: 10
   grabLiftFrames: 20
   grabLiftCurve:

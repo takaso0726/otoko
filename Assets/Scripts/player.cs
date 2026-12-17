@@ -5177,6 +5177,10 @@ public class Player : MonoBehaviour
         //   向きの判定は投げる前の自分の向き(transform.forward)で行う。
         bool isBackThrow = Vector3.Dot(launchDir, transform.forward) < 0f;
 
+        // ★追加：投げ飛ばした瞬間、投げた側を中心にカメラを1秒かけて回り込ませる（その後、引きながら通常位置へ戻る）
+        if (fightingCamera != null) fightingCamera.StartThrowOrbit(transform, grabbedTarget != null ? grabbedTarget.transform : null, isBackThrow);
+        else Debug.LogWarning($"[{PlayerName}] fightingCameraが未設定のため、投げの回り込みカメラが動きません。InspectorでFightingCameraControllerを割り当ててください。");
+
         grabbedTarget.LaunchByThrow(launchDir, throwHorizontalSpeed, throwUpSpeed, "Thrown", throwStunFrames);
 
         if (isBackThrow)
