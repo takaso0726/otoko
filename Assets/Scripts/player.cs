@@ -1187,6 +1187,18 @@ public class Player : MonoBehaviour
         DLog($"[{PlayerName}] ガード失敗：漢気ゲージ増加率×{guardFailGaugeGainRate}を{guardFailGaugeTimer}F／被ダメージ×{guardFailDamageMultiplier}を{guardFailDamageTimer}F");
     }
 
+    //=====================================================
+    // ★掴み中の本体コライダー追従
+    //=====================================================
+    [Header("掴み中のコライダー追従設定")]
+    [Tooltip("ONにすると、掴んでいる間・掴まれている間、本体コライダーをアニメーションの姿勢に合わせて動かす。")]
+    [SerializeField] bool enableGrabColliderFollow = true;
+    [Tooltip("部位の位置から求めた範囲の上下（前後）に足す余白")]
+    [SerializeField] float grabColliderPadding = 0.2f;
+
+    bool isGrabColliderFollowing; // 追従中か（終了時に元の形へ戻すため）
+    int grabColliderSavedDirection;
+
     enum AirColliderProfile { None, Jump, FlyingKick }
     AirColliderProfile airColliderProfile = AirColliderProfile.None; // 今、空中用の値を適用中か
 
@@ -2854,6 +2866,9 @@ public class Player : MonoBehaviour
 
     void LateUpdate()
     {
+        SyncGrabCollider(); // ★掴み中は本体コライダーを動きに追従させる
+        SyncThrowHoldAnimation(); // ★掴んでいる間だけThrow-hold(Bool)をONにする
+
         ApplyBananaTransform(); // ★追加：バナナの被り物の位置・向き・大きさを反映する
         UpdateBananaHitboxVisibility(); // ★追加：Cキーデバッグ中は、当たり判定がONのフレームだけバナナを見せる
         CheckMissSeOnAttackEnd(); // ★追加：攻撃が当たらないまま終わった／中断された時の空振りSE
@@ -4412,6 +4427,74 @@ public class Player : MonoBehaviour
         if (!Mathf.Approximately(Player_Collider.height, h)) Player_Collider.height = h;
         if (Player_Collider.center != c) Player_Collider.center = c;
         airColliderProfile = want;
+    }
+
+    // ★掴み中（掴む側・掴まれる側）は、体の部位の現在位置から本体コライダーを作り直す。
+    //   アニメーション反映後の姿勢を使うため、LateUpdateから呼ぶ。
+    void SyncGrabCollider()
+    {
+        if (Player_Collider == null) return;
+
+        bool follow = enableGrabColliderFollow
+            && (currentState == PlayerState.Throw || currentState == PlayerState.Grabbed);
+
+        if (!follow)
+        {
+            if (isGrabColliderFollowing) RestoreGrabCollider();
+            return;
+        }
+
+        // 手・前腕は伸ばすと体の範囲が広がりすぎるので含めない
+        CapsuleCollider[] parts = { Head, LeftArm, RightArm, LeftUpLeg, RightUpLeg, LeftLeg, RightLeg, LeftFoot, RightFoot };
+        Vector3 min = Vector3.positiveInfinity;
+        Vector3 max = Vector3.negativeInfinity;
+        foreach (var part in parts)
+        {
+            if (part == null) continue;
+            Vector3 p = transform.InverseTransformPoint(part.transform.TransformPoint(part.center));
+            min = Vector3.Min(min, p);
+            max = Vector3.Max(max, p);
+        }
+        if (min.y > max.y) return; // 部位が1つも取得できていない
+
+        if (!isGrabColliderFollowing)
+        {
+            grabColliderSavedDirection = Player_Collider.direction;
+            isGrabColliderFollowing = true;
+        }
+
+        min -= Vector3.one * grabColliderPadding;
+        max += Vector3.one * grabColliderPadding;
+
+        // 掴む側は重力が効いたままなので、足元の高さは立ち状態に固定する（浮き・めり込み防止）
+        if (currentState == PlayerState.Throw) min.y = standCenter.y - standHeight * 0.5f;
+
+        Vector3 size = max - min;
+        bool lying = size.z > size.y; // 体が横倒しならカプセルを前後方向にする
+        Player_Collider.direction = lying ? 2 : 1;
+        Player_Collider.center = new Vector3(standCenter.x, (min.y + max.y) * 0.5f, (min.z + max.z) * 0.5f);
+        Player_Collider.height = Mathf.Max(lying ? size.z : size.y, Player_Collider.radius * 2f);
+    }
+
+    bool isThrowHoldAnimating; // Throw-hold(Bool)に最後に設定した値
+
+    // ★相手を掴んでいる間だけtrue。投げ・脱出・中断のどれで終わってもfalseに戻る。
+    void SyncThrowHoldAnimation()
+    {
+        bool holding = currentState == PlayerState.Throw && grabbedTarget != null;
+        if (holding == isThrowHoldAnimating || animator == null) return;
+
+        animator.SetBool("Throw-hold", holding);
+        isThrowHoldAnimating = holding;
+    }
+
+    void RestoreGrabCollider()
+    {
+        Player_Collider.direction = grabColliderSavedDirection;
+        Player_Collider.height = isCrouchVisual ? crouchHeight : standHeight;
+        Player_Collider.center = isCrouchVisual ? crouchCenter : standCenter;
+        airColliderProfile = AirColliderProfile.None; // 空中なら次のSyncAirColliderで再適用される
+        isGrabColliderFollowing = false;
     }
 
     void SyncCrouchVisual(bool isCrouchInput)
