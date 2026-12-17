@@ -1085,7 +1085,7 @@ GameObject:
   - component: {fileID: 2104273073170546412}
   - component: {fileID: 1643646810229185199}
   m_Layer: 10
-  m_Name: P-Body
+  m_Name: body
   m_TagString: P1Attack
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1551,9 +1551,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 005a06bc8750c76418b78bd6c679bb2f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3317495129741658674}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 005a06bc8750c76418b78bd6c679bb2f, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 8791960283211853846}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 005a06bc8750c76418b78bd6c679bb2f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4745483415712309229}
@@ -2401,32 +2398,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.4
-  m_Height: 1.2
+  m_Height: 2
   m_Direction: 1
-  m_Center: {x: 0, y: 1.5, z: 0}
---- !u!136 &8791960283211853846
-CapsuleCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7402421456741996747}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 0.4
-  m_Height: 1.1
-  m_Direction: 1
-  m_Center: {x: 0, y: 0.6, z: 0}
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!95 &4745483415712309229
 Animator:
   serializedVersion: 7
