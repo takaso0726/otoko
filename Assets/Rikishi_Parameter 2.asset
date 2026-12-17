@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Rikishi_Parameter 2
   m_EditorClassIdentifier: Assembly-CSharp::CharacterParameterData
   characterName: RIKISHI
-  typeName: "\u30D8\u30F4\u30A3\u578B"
+  typeName: "\u30B9\u30D4\u30FC\u30C9\u578B"
   labelNames:
   - "\u30D1\u30EF\u30FC"
   - "\u30B9\u30D4\u30FC\u30C9"
