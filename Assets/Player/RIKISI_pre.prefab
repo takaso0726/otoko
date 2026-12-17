@@ -1725,8 +1725,8 @@ MonoBehaviour:
   missHitEffectData: {fileID: 11400000, guid: 182479a3e4175444d9090102939c91b9, type: 2}
   punchHitEffectData: {fileID: 11400000, guid: 8772ce0eb28849c4abaede33a1153937, type: 2}
   punchAtk: 20
-  punchMissFrames: 27
-  punchHitFrames: 26
+  punchMissFrames: 22
+  punchHitFrames: 20
   punchStunFrames: 5
   punchHitStopFrames: 2
   punchKnockback:
@@ -1870,8 +1870,8 @@ MonoBehaviour:
   crouchPunchSe: {fileID: 0}
   kickHitEffectData: {fileID: 11400000, guid: d4c9d40f25fe1244796e06fbb64cc7fc, type: 2}
   kickAtk: 60
-  kickMissFrames: 51
-  kickHitFrames: 50
+  kickMissFrames: 36
+  kickHitFrames: 35
   kickStunFrames: 12
   kickHitStopFrames: 2
   kickKnockback:
@@ -1901,8 +1901,8 @@ MonoBehaviour:
     maxHitCount: 1
   kickSe: {fileID: 8300000, guid: 7b2b1225850ba654fbfc1d6d1860981d, type: 3}
   upKickAtk: 80
-  upKickMissFrames: 61
-  upKickHitFrames: 60
+  upKickMissFrames: 21
+  upKickHitFrames: 20
   upKickStunFrames: 15
   upKickHitStopFrames: 2
   upKickKnockback:
@@ -1925,8 +1925,8 @@ MonoBehaviour:
     leftLeg: 1
     leftFoot: 1
   upKickTiming:
-    startupFrames: 17
-    activeFrames: 8
+    startupFrames: 12
+    activeFrames: 12
   upKickMultiHit:
     allowMultiHit: 0
     maxHitCount: 1
@@ -2186,7 +2186,7 @@ MonoBehaviour:
   mashPromptText: "\u9F13\u52D5\u3092\u9AD8\u3081\u308D\uFF01\uFF01"
   mashPromptFontSize: 32
   mashPromptColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
-  showMashRemainingCount: 0
+  showMashRemainingCount: 1
   mashRemainingFontSize: 50
   mashRemainingColor: {r: 1, g: 1, b: 1, a: 1}
   mashRemainingYRatio: 0.9
