@@ -576,6 +576,11 @@ public class Player : MonoBehaviour
     [SerializeField] float throwHorizontalSpeed = 6f;
     [Tooltip("投げが成立した瞬間、相手に加える上方向の初速。大きいほど放物線の弧が高くなる。")]
     [SerializeField] float throwUpSpeed = 5f;
+    [Tooltip("★追加：投げ飛ばした瞬間から、相手をゆっくりにする秒数。時間内に着地した場合はそこで終了。0なら着地するまでゆっくり。")]
+    [SerializeField, Min(0f)] float throwSlowSeconds = 1f;
+    [Tooltip("★追加：上の秒数の間、投げ飛ばすAddForceにかける倍率。1＝通常、0.3＝30%の力。重力も合わせて弱めるので軌道（弧の形）は変わらない。")]
+    [FormerlySerializedAs("throwSlowSpeedRate")]
+    [SerializeField, Range(0.05f, 1f)] float throwSlowForceRate = 0.3f;
     [Tooltip("★変更：掴み拘束時間が終わった時点で、掴んでいる側が方向スティックを入力していなかった場合の「投げ不成立」時に、" +
              "お互いを後方（相手から離れる方向）へ吹き飛ばす水平方向の初速。投げ成立時(throwHorizontalSpeed)より弱めが目安。")]
     [SerializeField] float grabFailHorizontalSpeed = 3f;
@@ -3989,6 +3994,7 @@ public class Player : MonoBehaviour
     void ZeroRigidbodyVelocity()
     {
         if (rb == null) return;
+        CancelThrowSlow(); // ★追加：追撃のノックバックやスポーン復帰では、投げのスローを解除する
 #if UNITY_6000_0_OR_NEWER
         rb.linearVelocity = Vector3.zero;
 #else
@@ -5182,6 +5188,8 @@ public class Player : MonoBehaviour
         else Debug.LogWarning($"[{PlayerName}] fightingCameraが未設定のため、投げの回り込みカメラが動きません。InspectorでFightingCameraControllerを割り当ててください。");
 
         grabbedTarget.LaunchByThrow(launchDir, throwHorizontalSpeed, throwUpSpeed, "Thrown", throwStunFrames);
+        grabbedTarget.StartThrowSlow(throwSlowSeconds, throwSlowForceRate,
+            launchDir.normalized * throwHorizontalSpeed + Vector3.up * throwUpSpeed); // ★追加：投げ飛ばしたスローをかける
 
         if (isBackThrow)
         {
@@ -5290,6 +5298,70 @@ public class Player : MonoBehaviour
         }
 
         DLog($"[{PlayerName}] 投げられて吹き飛んだ！（trigger={animTrigger}）");
+    }
+
+    //-----------------------------------------------------
+    // ★追加：投げ飛ばされた直後のスローモーション（飛ばされる側だけ）
+    //   速度をrate倍、重力をrateの2乗倍にすることで、軌道はそのままで進む速さだけを遅くする。
+    //-----------------------------------------------------
+    bool isThrowSlow;          // スロー中か
+    float throwSlowRate;       // 速さの倍率
+    bool throwSlowSavedGravity; // スロー前のRigidbody.useGravity
+    float throwSlowRemaining;   // 残り秒数（0以下で開始した場合は着地まで）
+    bool throwSlowTimed;        // 秒数指定があるか
+
+    public void StartThrowSlow(float seconds, float rate, Vector3 launchVelocity)
+    {
+        if (rb == null || rate <= 0f) return;
+
+        isThrowSlow = true;
+        throwSlowRate = rate;
+        throwSlowTimed = seconds > 0f;
+        throwSlowRemaining = seconds;
+        throwSlowSavedGravity = rb.useGravity;
+        rb.useGravity = false; // スロー中の重力はFixedUpdateで弱めて与える
+
+        // LaunchByThrow()で与えた初速は次の物理更新で反映されるので、差分を引いてrate倍にする
+        rb.AddForce(launchVelocity * (rate - 1f), ForceMode.VelocityChange);
+    }
+
+    void FixedUpdate()
+    {
+        if (!isThrowSlow || rb == null) return;
+
+        if (throwSlowTimed)
+        {
+            if (throwSlowRemaining <= 0f)
+            {
+                EndThrowSlow();
+                return;
+            }
+            throwSlowRemaining -= Time.fixedDeltaTime;
+        }
+
+        if (throwSlowSavedGravity)
+            rb.AddForce(Physics.gravity * (throwSlowRate * throwSlowRate), ForceMode.Acceleration);
+    }
+
+    // スローを終えて、速度を通常の速さへ戻す（時間切れ・着地の時）
+    void EndThrowSlow()
+    {
+        if (!isThrowSlow) return;
+        float rate = throwSlowRate;
+        CancelThrowSlow();
+#if UNITY_6000_0_OR_NEWER
+        rb.linearVelocity /= rate;
+#else
+        rb.velocity /= rate;
+#endif
+    }
+
+    // 速度は変えずにスローだけ解除する
+    void CancelThrowSlow()
+    {
+        if (!isThrowSlow) return;
+        isThrowSlow = false;
+        rb.useGravity = throwSlowSavedGravity;
     }
 
     // ★追加：向きをその場で180度反転させる（後ろ投げの後、お互いが再び向かい合うようにするため）。
@@ -6347,6 +6419,8 @@ public class Player : MonoBehaviour
         {
             // ★追加：着地アニメーション用に、「空中にいた(Jumpflag=false)状態からの着地か」を先に控えておく。
             //   開始時にスポーンして床に触れただけ等、空中にいなかった場合はフラグを立てないため。
+            if (CurrentFrame - thrownStartFrame >= minThrownFrames) EndThrowSlow(); // ★追加：着地したらスロー終了
+
             bool wasAirborne = !Jumpflag;
 
             // ★追加：ジャンプして着地した時だけ着地SEを鳴らす（ノックバック・投げ等で空中に出た場合は鳴らさない）。
@@ -6383,11 +6457,16 @@ public class Player : MonoBehaviour
     // ★追加：猶予中の接触を無視した後、そのまま地面に接し続けた場合でも着地できるようにする（操作不能のまま固まるのを防ぐ）
     void OnCollisionStay(Collision other)
     {
+        // ★追加：投げのダメージでダウンした場合も、接地していればスローを解除する
+        if (isThrowSlow && other.gameObject.CompareTag("Ground")
+            && CurrentFrame - thrownStartFrame >= minThrownFrames) EndThrowSlow();
+
         if (currentState != PlayerState.Thrown) return;
         if (!other.gameObject.CompareTag("Ground")) return;
         if (CurrentFrame - thrownStartFrame < minThrownFrames) return;
 
         Jumpflag = true;
+        EndThrowSlow(); // ★追加
         LandFromThrow();
     }
 
