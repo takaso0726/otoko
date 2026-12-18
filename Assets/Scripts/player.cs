@@ -606,6 +606,20 @@ public class Player : MonoBehaviour
              "Z＝前方（向いている方向）へのズレ／Y＝高さ／X＝奥行き（通常は0）。")]
     [SerializeField] Vector3 grabHoldOffset = new Vector3(0f, 2.5f, 0.5f);
 
+    [Header("【投げ】投げ中（掴み → 投げ飛ばし の間の運び）")]
+    [Tooltip("★追加：投げが確定してから、実際に投げ飛ばす（AddForce）までの「投げ中」の時間のフレーム数（60F=1秒）。\n" +
+             "この間、相手は掴まれている時と同じ位置制御（kinematic）で、下の速度で動かされる。AddForceは使わない。\n" +
+             "0なら従来どおり、投げが確定した瞬間に投げ飛ばす。\n" +
+             "※この間は脱出できない。投げの後隙（throwHitFrames／throwReleaseRecoveryFrames）は、投げ飛ばした後から数える。")]
+    [SerializeField, Min(0)] int throwCarryFrames = 30;
+    [Tooltip("★追加：投げ中の水平方向の速度（1秒あたりの移動量）。向きは、投げが確定した時の移動スティックの方向（前/後）で決まる。")]
+    [SerializeField] float throwCarryHorizontalSpeed = 0.5f;
+    [Tooltip("★追加：投げ中の上方向の速度（1秒あたりの移動量）。マイナスなら下へ動く。")]
+    [SerializeField] float throwCarryUpSpeed = 0.5f;
+    [Tooltip("★追加：投げ中の速度にかける倍率のグラフ。横軸＝投げ中の進行度（0＝投げ中の開始／1＝終了）、縦軸＝上の速度にかける倍率（1＝そのまま）。\n" +
+             "例：0→1へ立ち上がるグラフなら、だんだん加速しながら投げ飛ばしへ入る。")]
+    [SerializeField] AnimationCurve throwCarrySpeedCurve = AnimationCurve.Linear(0f, 1f, 1f, 1f);
+
     [Header("【投げ】投げの後隙（行動不能フレーム）")]
     [Tooltip("★追加：投げが成立して相手を投げ飛ばした後の後隙。投げ飛ばしてから、掴んでいた側が次の行動に移れるようになるまでの硬直フレーム数（60F=1秒）。\n" +
              "※掴んでいる間の方向入力で、拘束時間の終了を待たずに投げた場合：拘束時間の残りがこれより短ければ、残り時間のほうが使われる。\n" +
@@ -1557,6 +1571,12 @@ public class Player : MonoBehaviour
     int grabLiftElapsed;             // 持ち上げ開始からの経過フレーム数
     int grabTotalFramesThisGrab;     // 掴む側：今回の掴み拘束の全フレーム数（上昇時間＋固定時間）
     int escapeTimer;               // 掴まれている間の、脱出に必要な残りフレーム数（0になったら脱出成功）
+    // ★追加：投げ中（掴み → 投げ飛ばし の間の運び）。掴んでいる側で使用する。
+    bool throwCarrying;            // 投げ中か（trueの間、掴まれている側はこちらの速度で位置を直接動かされる）
+    Vector3 throwCarryDir;         // 投げ中の水平方向（投げが確定した瞬間のスティック方向）
+    float throwCarryElapsedSec;    // 投げ中の経過秒数
+    float throwCarryDurationSec;   // 投げ中の全体の秒数（throwCarryFrames÷60）
+    int throwCarryStateTimerAtStart; // 投げ中に入った時のstateTimer（後隙の計算用。0以下＝拘束時間切れでの投げ）
 
     int rebornCount = 1;             // 復活回数のカウント
     int rebornTimer;               // 復活チャレンジの経過フレーム数
@@ -3785,6 +3805,7 @@ public class Player : MonoBehaviour
         isGuarding = false;
         canThrow = true;
         throwReaching = false;  // 掴み待ち（まだ掴めていない投げ動作）だった場合は中断
+        throwCarrying = false;  // ★追加：投げ中だった場合も中断
 
         currentState = PlayerState.Stunned;
         stateTimer = frames;
@@ -4489,7 +4510,7 @@ public class Player : MonoBehaviour
     // ★相手を掴んでいる間だけtrue。投げ・脱出・中断のどれで終わってもfalseに戻る。
     void SyncThrowHoldAnimation()
     {
-        bool holding = currentState == PlayerState.Throw && grabbedTarget != null;
+        bool holding = currentState == PlayerState.Throw && grabbedTarget != null && !throwCarrying; // ★変更：投げ中はOFF
         if (holding == isThrowHoldAnimating || animator == null) return;
 
         animator.SetBool("Throw-hold", holding);
@@ -4959,6 +4980,7 @@ public class Player : MonoBehaviour
         throwStartFrame = CurrentFrame;
         throwGrabbedThisThrow = false;   // ★追加：まだ掴めていない（掴めないまま終われば空振り）
         throwInRecovery = false;      // ★追加：後隙状態をリセット
+        throwCarrying = false;        // ★追加：投げ中の状態もリセット
         missSePlayedThisAttack = false;
         pendingAttackSe = null;
         animator.SetTrigger("Throw-start"); // 掴み（ホールド）モーション。飛ばす瞬間は別トリガー"Throw-release"を使う
@@ -5066,6 +5088,7 @@ public class Player : MonoBehaviour
     //   （掴み成立時にstateTimer=grabTotalFramesThisGrab（上昇＋固定）へ設定しているので、経過フレーム = grabTotalFramesThisGrab - stateTimer）
     bool CanCommitThrowNow =>
         currentState == PlayerState.Throw && grabbedTarget != null
+        && !throwCarrying // ★追加：投げ中は二重に確定させない
         && IsInputtingThrowDirection
         && (grabTotalFramesThisGrab - stateTimer) >= throwInputStartDelayFrames;
 
@@ -5094,7 +5117,8 @@ public class Player : MonoBehaviour
         // ★変更：掴んでいる側が方向入力をしている間は脱出させない（その入力で掴んだ側のUpdateが即座に投げを確定させる）。
         //   Update順がP1/P2で入れ替わっても、同じフレームに「脱出」と「投げ」が競合しないようにするため。
         bool grabberCommittingThrow = grabbingPlayer != null && grabbingPlayer.CanCommitThrowNow;
-        if (escapeTimer <= 0 && !grabberCommittingThrow)
+        bool grabberCarrying = grabbingPlayer != null && grabbingPlayer.throwCarrying; // ★追加：投げ中は脱出不可
+        if (escapeTimer <= 0 && !grabberCommittingThrow && !grabberCarrying)
         {
             EscapeFromGrab();
         }
@@ -5125,6 +5149,7 @@ public class Player : MonoBehaviour
         DLog($"[{PlayerName}] 掴んでいた相手に逃げられた");
 
         grabbedTarget = null;
+        throwCarrying = false; // ★追加
         DisableAllHitboxes();
         isGuarding = false;
         canThrow = true;
@@ -5169,17 +5194,95 @@ public class Player : MonoBehaviour
         }
 
         DLog($"[{PlayerName}] 投げ成立！{grabbedTarget.PlayerName}を投げ飛ばす");
-        PlayActionSe(throwLaunchSe); // ★追加：相手を投げ飛ばした瞬間のSE
 
         animator.SetTrigger("Throw-release"); // 投げ成立時だけ上げる「投げ飛ばす」モーション用トリガー
+
+        Vector3 launchDir = GetThrowDirectionFromStick();
+
+        // ★追加：投げ中(throwCarryFrames)があれば、まず相手を位置制御で運び、時間が来てから投げ飛ばす（FinishThrowCarry）。
+        if (throwCarryFrames > 0)
+        {
+            BeginThrowCarry(launchDir);
+            return;
+        }
+
+        LaunchGrabbedTarget(launchDir);
+    }
+
+    // ★追加：投げ中を開始する。相手はGrabbedのまま（kinematic）で、掴んでいる側の速度で位置を動かされる。
+    //   向きは「投げが確定した瞬間」のスティック方向で固定する（投げ中にスティックを動かしても変わらない）。
+    void BeginThrowCarry(Vector3 launchDir)
+    {
+        throwCarrying = true;
+        throwCarryDir = launchDir;
+        throwCarryElapsedSec = 0f;
+        throwCarryDurationSec = throwCarryFrames * SecondsPerFrame;
+        throwCarryStateTimerAtStart = stateTimer;
+        DLog($"[{PlayerName}] 投げ中に入る（{throwCarryFrames}フレーム / 水平={throwCarryHorizontalSpeed} 上={throwCarryUpSpeed}）");
+    }
+
+    // ★追加：投げ中の現在の速度（ワールド座標・1秒あたり）。掴まれている側のTickGrabLiftから毎フレーム参照される。
+    Vector3 GetThrowCarryVelocity()
+    {
+        float t = throwCarryDurationSec <= 0f ? 1f : Mathf.Clamp01(throwCarryElapsedSec / throwCarryDurationSec);
+        float mult = (throwCarrySpeedCurve != null && throwCarrySpeedCurve.length > 0) ? throwCarrySpeedCurve.Evaluate(t) : 1f;
+        return (throwCarryDir.normalized * throwCarryHorizontalSpeed + Vector3.up * throwCarryUpSpeed) * mult;
+    }
+
+    // ★追加：投げ中のタイマーを進める（掴んでいる側のTickBusyStateから毎フレーム呼ばれる）。時間が来たら投げ飛ばす。
+    void TickThrowCarry()
+    {
+        // 相手が想定外に掴まれ状態から外れていた場合は、掴みが解けた扱いにする
+        if (grabbedTarget == null || grabbedTarget.currentState != PlayerState.Grabbed)
+        {
+            throwCarrying = false;
+            NotifyGrabEscaped();
+            return;
+        }
+
+        throwCarryElapsedSec += Time.deltaTime;
+        if (throwCarryElapsedSec >= throwCarryDurationSec) FinishThrowCarry();
+    }
+
+    // ★追加：投げ中が終わった瞬間に、実際に投げ飛ばし（AddForce）、投げ飛ばし後の後隙へ入る。
+    void FinishThrowCarry()
+    {
+        Vector3 launchDir = throwCarryDir;
+        throwCarrying = false;
+        LaunchGrabbedTarget(launchDir);
+
+        // 後隙：throwHitFramesの指定があれば「投げを出してからの合計」、無ければ投げ飛ばし後隙。
+        //   拘束時間の途中で投げを確定した場合は、残りの拘束時間より短い方を使う（従来の仕様）。
+        int recovery = throwHitFrames > 0
+            ? RemainingThrowHitFrames()
+            : (throwCarryStateTimerAtStart > 0 ? Mathf.Min(throwCarryStateTimerAtStart, throwReleaseRecoveryFrames) : throwReleaseRecoveryFrames);
+
+        throwReaching = false;
+        DisableAllHitboxes();
+        if (recovery > 0)
+        {
+            throwInRecovery = true;
+            stateTimer = recovery;
+            return;
+        }
+
+        // 後隙なし：すぐ行動できる
+        isGuarding = false;
+        canThrow = true;
+        throwInRecovery = false;
+        currentState = PlayerState.Idle;
+    }
+
+    // ★追加：相手を実際に投げ飛ばす本体（ダメージ・カメラ・AddForce・スロー・向き反転）。
+    //   以前ResolveThrowLaunchの中にあった処理を、投げ中の後からも呼べるように切り出した（内容は同じ）。
+    void LaunchGrabbedTarget(Vector3 launchDir)
+    {
+        PlayActionSe(throwLaunchSe); // ★追加：相手を投げ飛ばした瞬間のSE
 
         grabbedTarget.EndGrabLift(); // ★追加：持ち上げを解除（kinematicを戻す）してから、ダメージと吹き飛ばしを与える
         grabbedTarget.damege(throwAtk); // ダメージは掴み成立時ではなく、実際に投げが決まった瞬間に与える
 
-        Vector3 launchDir = GetThrowDirectionFromStick();
-
         // ★追加：後ろ投げ（自分の向きと逆方向へ投げ飛ばした場合）は、お互いの向きを反転させる。
-        //   相手が自分の背後へ飛んでいくため、そのままだと背中を向け合ったままになってしまう。
         //   向きの判定は投げる前の自分の向き(transform.forward)で行う。
         bool isBackThrow = Vector3.Dot(launchDir, transform.forward) < 0f;
 
@@ -5400,6 +5503,15 @@ public class Player : MonoBehaviour
         if (!isGrabLifted || grabbingPlayer == null) return;
 
         Player grabber = grabbingPlayer;
+
+        // ★追加：投げ中は、持ち上げ位置への固定ではなく、掴んでいる側の「投げ中の速度」で位置を直接動かす（AddForceは使わない）。
+        //   投げが確定した時点の位置（上昇途中でも固定位置でも）から動き始める。
+        if (grabber.throwCarrying)
+        {
+            transform.position += grabber.GetThrowCarryVelocity() * Time.deltaTime;
+            return;
+        }
+
         grabLiftElapsed += frameStep;
 
         Vector3 holdPos = grabber.transform.position + grabber.transform.rotation * grabber.grabHoldOffset;
@@ -5671,6 +5783,13 @@ public class Player : MonoBehaviour
             return;
         }
 
+        // ★追加：投げ中（掴み成立後、投げ飛ばす前に相手を運んでいる間）。専用のタイマーだけ進め、通常の拘束時間は消化しない。
+        if (currentState == PlayerState.Throw && throwCarrying)
+        {
+            TickThrowCarry();
+            return;
+        }
+
         if (currentState == PlayerState.Special)
         {
             MoveDuringSpecial();
@@ -5685,6 +5804,7 @@ public class Player : MonoBehaviour
         if (CanCommitThrowNow)
         {
             ResolveThrowLaunch(); // 方向入力ありなので必ず「投げ成立」になる（grabbedTargetはnullに戻る）
+            if (throwCarrying) return; // ★追加：投げ中に入った場合、後隙は投げ飛ばした後（FinishThrowCarry）に設定する
             stateTimer = throwHitFrames > 0 ? RemainingThrowHitFrames() : Mathf.Min(stateTimer, throwReleaseRecoveryFrames); // 投げ飛ばした後の硬直
             throwInRecovery = true; // ★追加：以降は後隙（硬直）として消化する
             return;
@@ -5724,6 +5844,7 @@ public class Player : MonoBehaviour
         if (currentState == PlayerState.Throw && !throwInRecovery) // ★変更：後隙中は再判定しない
         {
             ResolveThrowLaunch();
+            if (throwCarrying) return; // ★追加：投げ中に入った場合、後隙は投げ飛ばした後（FinishThrowCarry）に設定する
             // ★追加：投げの後隙。空振り／拘束時間切れで投げ飛ばした場合は、Throw状態のまま硬直してからIdleへ戻る。
             //   （方向入力なしの投げ不成立はThrown状態へ移るため、ここには入らない）
             if (currentState == PlayerState.Throw)
