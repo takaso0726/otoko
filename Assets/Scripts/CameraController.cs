@@ -352,6 +352,7 @@ public class FightingCameraController : MonoBehaviour
     private Transform _throwOrbitOther;    // 投げられた側（二人を映すための2人目）
     private float _throwOrbitTimer;
     private float _throwOrbitHoldTimer;   // 到着後にカメラを止めている経過時間
+    private float _throwCameraStartTime;  // 投げのカメラ演出を開始した時刻（Time.unscaledTime。入力ロックの保険用）
     private float _throwOrbitStartAngle;   // 開始時のカメラ方位（度。Atan2(x,z)基準）
     private float _throwOrbitSweep;        // 回り込む角度（符号付き。正面側を通る向きに決定済み）
     private float _throwOrbitStartRadius;
@@ -1380,6 +1381,7 @@ public class FightingCameraController : MonoBehaviour
         _throwOrbitOther = framed;
         _throwOrbitTimer = 0f;
         _throwOrbitHoldTimer = 0f;
+        _throwCameraStartTime = Time.unscaledTime;
         _throwOrbitStartAngle = startAngle;
         _throwFlyTarget = other;
         _throwFlyStartPos = other != null ? other.position : Vector3.zero;
@@ -1410,6 +1412,21 @@ public class FightingCameraController : MonoBehaviour
     {
         float rad = (_homeCameraAngle - 90f) * Mathf.Deg2Rad;
         return new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+    }
+
+    /// <summary>
+    /// 投げのカメラ演出（回り込み → 到着後の停止 → 通常位置へ戻る）の最中ならtrue。
+    /// Player側が「この間は入力を受け付けない」判定に使う。
+    /// 万一演出が終わらなかった場合に操作不能のままにならないよう、想定時間＋余裕を超えたらfalseを返す。
+    /// </summary>
+    public bool IsThrowCameraPlaying
+    {
+        get
+        {
+            if (!_isThrowOrbitMode && !_isThrowReturnMode) return false;
+            float limit = throwOrbitDuration + throwOrbitHoldDuration + throwReturnDuration + 3f;
+            return Time.unscaledTime - _throwCameraStartTime <= limit;
+        }
     }
 
     /// <summary>投げ飛ばし回り込み演出を中断し、通常の追従モードへ戻す</summary>

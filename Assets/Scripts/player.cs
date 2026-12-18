@@ -1501,6 +1501,32 @@ public class Player : MonoBehaviour
     AudioSource se;
     PlayerInput playerInput;
     Vector2 moveInput;                        // 左スティックの現在値（OnMoveで更新され続ける）
+    Vector2 rawMoveInput;                     // ★追加：入力ロックに関係ない、スティックの実際の値（ロック解除時に復元する）
+
+    // ★追加：投げのカメラ演出（回り込み→停止→戻り）が終わるまで、全プレイヤーの入力を受け付けない。
+    //   ダウン中（HP<=0）の根性復活の連打だけは、復活の制限時間があるため対象外にしている。
+    bool IsThrowCameraInputBlocked => fightingCamera != null && fightingCamera.IsThrowCameraPlaying;
+    // CPU側（Enemy.csなど）がAPIを使わず独自に入力を扱う場合は、この値がtrueの間は何もしないこと
+    public static bool IsThrowCameraInputLocked { get; private set; }
+    bool wasThrowCameraInputBlocked;
+
+    void TickThrowCameraInputLock()
+    {
+        bool blocked = IsThrowCameraInputBlocked;
+        if (fightingCamera != null) IsThrowCameraInputLocked = blocked;
+
+        if (blocked)
+        {
+            if (!wasThrowCameraInputBlocked) ClearInputIntents(); // ロックに入る時、押しっぱなしの意図フラグを捨てる
+            moveInput = Vector2.zero;
+        }
+        else if (wasThrowCameraInputBlocked)
+        {
+            // ロック解除：スティックを握ったままでも、すぐ反映されるように実際の値へ戻す（AIは毎フレーム自分で設定する）
+            moveInput = (isResultMode || isAiControlled) ? Vector2.zero : rawMoveInput;
+        }
+        wasThrowCameraInputBlocked = blocked;
+    }
 
     // ボタン入力の「意図」フラグ。OnXコールバックで立てて、Update内で1回だけ消費してクリアする
     bool wantJump;
@@ -2196,7 +2222,8 @@ public class Player : MonoBehaviour
     public void OnMove(InputValue value)
     {
         // ★追加：リザルト画面モード中はスティック入力をすべて無視する（移動・しゃがみ等を無効化）
-        moveInput = isResultMode ? Vector2.zero : value.Get<Vector2>();
+        rawMoveInput = value.Get<Vector2>();
+        moveInput = (isResultMode || IsThrowCameraInputBlocked) ? Vector2.zero : rawMoveInput; // ★投げのカメラ演出中も無効
     }
 
     // ★追加：ダウン中（HP<=0）の「根性復活」の連打を1回分カウントする。
@@ -2226,6 +2253,7 @@ public class Player : MonoBehaviour
     public void OnJump(InputValue value)
     {
         if (!value.isPressed) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         if (HP <= 0)
@@ -2242,6 +2270,7 @@ public class Player : MonoBehaviour
     public void OnPunch(InputValue value)
     {
         if (!value.isPressed) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
 
         // ★リザルト画面モード：攻撃として受け付ける（通知は、実際に攻撃が出るEnterPunch内で行う）
         if (isResultMode)
@@ -2265,6 +2294,7 @@ public class Player : MonoBehaviour
     public void OnKick(InputValue value)
     {
         if (!value.isPressed) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
 
         // ★リザルト画面モード：攻撃として受け付ける（通知は、実際に攻撃が出るEnterKick内で行う）
         if (isResultMode)
@@ -2288,6 +2318,7 @@ public class Player : MonoBehaviour
     public void OnStand(InputValue value)
     {
         if (!value.isPressed) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         if (HP <= 0)
@@ -2304,6 +2335,7 @@ public class Player : MonoBehaviour
     public void OnThrow(InputValue value)
     {
         if (!value.isPressed) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         if (HP <= 0)
@@ -2321,6 +2353,7 @@ public class Player : MonoBehaviour
     public void OnL1(InputValue value)
     {
         if (!value.isPressed) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         Debug.Log($"[必殺調査] {name} L1入力 state={currentState} HP={HP} gauge={kankiGauge}/{specialRequiredGauge} frozen={IsActionFrozen} result={isResultMode}", this);
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
@@ -2428,8 +2461,12 @@ public class Player : MonoBehaviour
         SyncIdleAnimation(); // ★追加：Idle状態の時だけAnimatorの"Idle"をtrueにする（取りこぼし防止の保険）
         SyncIdleFacingAnimation(); // ★追加：待機アニメーションを左向き／右向きで分けるため、現在の向きをAnimatorへ渡す
 
+        TickThrowCameraInputLock(); // ★追加：投げのカメラ演出が終わるまで入力を止める
+
         // ★追加：復活後の停止が終わったら、非表示にしていた相手を再表示する
         if (hiddenOpponentRenderers.Count > 0 && !IsRebornFreezing) ShowOpponentAfterReborn();
+        // ★追加：停止中に新しく表示された相手のRenderer（後から出たエフェクト等）も、毎フレーム隠し直す
+        else if (hiddenOpponentRenderers.Count > 0 && enemyPlayer != null) HideAllRenderersOf(enemyPlayer, hiddenOpponentRenderers);
 
         // ★追加：自分がダウン中の間、相手を非表示にする（ダウンが終われば再表示する）
         UpdateOpponentHideWhileDown();
@@ -3163,13 +3200,14 @@ public class Player : MonoBehaviour
     // 左スティック相当。x: +1で+Z方向／-1で-Z方向、y: -1でしゃがみ（下パンチ・下キック系）／+1で上パンチ・上キック
     public void AiSetMove(Vector2 v)
     {
-        moveInput = isResultMode ? Vector2.zero : v;
+        moveInput = (isResultMode || IsThrowCameraInputBlocked) ? Vector2.zero : v; // ★投げのカメラ演出中は入力しない
     }
 
     // ボタン押下。HP<=0（ダウン中）は、人間と同じく「根性復活の連打」として数える。
     public void AiPress(AiButton b)
     {
         if (!isAiControlled || isResultMode) return;
+        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力しない
 
         if (HP <= 0)
         {
@@ -6069,6 +6107,46 @@ public class Player : MonoBehaviour
         fightingCamera.TriggerRebornStandUpHold(transform, FramesToSeconds(rebornStandUpFreezeFrames));
     }
 
+    // ★追加：相手(target)の見た目のRendererを、いま表示されているものすべて隠して record に記録する。
+    //   ・子オブジェクトのRendererに加えて、「子にしていない」エフェクト（足元の漢気チャージ／攻撃力上昇など）も対象にする。
+    //     （以前は子のRendererだけだったため、足元エフェクトが相手を隠している間も残ってしまっていた）
+    //   ・毎フレーム呼んでも、すでに隠したものは無効なのでスキップされる。後から出たエフェクト等だけが新たに隠れる。
+    static readonly System.Collections.Generic.List<UnityEngine.Renderer> hideScratch
+        = new System.Collections.Generic.List<UnityEngine.Renderer>();
+
+    static void HideAllRenderersOf(Player target, System.Collections.Generic.List<UnityEngine.Renderer> record)
+    {
+        if (target == null) return;
+
+        target.GetComponentsInChildren<UnityEngine.Renderer>(true, hideScratch);
+        HideRenderersInScratch(record);
+
+        // 子になっていない、相手が出しているエフェクト
+        HideEffectRenderers(target.activeKankiChargeEffect, record);
+        HideEffectRenderers(target.activeKankiChargeEffect_Ground, record);
+        HideEffectRenderers(target.activeReviveBuffEffect, record);
+        HideEffectRenderers(target.activeReviveBuffEffect_Ground, record);
+        HideEffectRenderers(target.activeGuardBuffEffect, record);
+    }
+
+    static void HideEffectRenderers(ParticleSystem fx, System.Collections.Generic.List<UnityEngine.Renderer> record)
+    {
+        if (fx == null) return;
+        fx.GetComponentsInChildren<UnityEngine.Renderer>(true, hideScratch);
+        HideRenderersInScratch(record);
+    }
+
+    static void HideRenderersInScratch(System.Collections.Generic.List<UnityEngine.Renderer> record)
+    {
+        foreach (UnityEngine.Renderer r in hideScratch)
+        {
+            if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
+            r.enabled = false;
+            record.Add(r);
+        }
+        hideScratch.Clear();
+    }
+
     // ★追加：復活停止中、相手（P2またはCPU）の見た目を隠す。隠す前に有効だったRendererだけを記録し、後で元に戻す。
     void HideOpponentForReborn()
     {
@@ -6078,15 +6156,9 @@ public class Player : MonoBehaviour
         //   両方が同時に見えなくなるのを防ぐ（今復活した側を表示し、復活していない側を隠す）。
         if (enemyPlayer != null) enemyPlayer.ShowOpponentAfterReborn();
 
-        Component opponent = enemyPlayer;
-        if (opponent == null) return;
+        if (enemyPlayer == null) return;
 
-        foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
-        {
-            if (r == null || !r.enabled) continue;
-            r.enabled = false;
-            hiddenOpponentRenderers.Add(r);
-        }
+        HideAllRenderersOf(enemyPlayer, hiddenOpponentRenderers);
     }
 
     // ★追加：自分をスポーン位置（Startで記録した座標）へ戻す。吹き飛び・移動の勢いが残らないよう速度は0にする。
@@ -6144,17 +6216,10 @@ public class Player : MonoBehaviour
 
         if (wantHide)
         {
-            if (downHiddenOpponentRenderers.Count > 0) return; // すでに隠している
+            if (enemyPlayer == null) return;
 
-            Component opponent = enemyPlayer;
-            if (opponent == null) return;
-
-            foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
-            {
-                if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
-                r.enabled = false;
-                downHiddenOpponentRenderers.Add(r);
-            }
+            // ★変更：一度隠して終わりにせず、毎フレーム隠し直す（ダウン中に新しく出たエフェクト等が残らないように）
+            HideAllRenderersOf(enemyPlayer, downHiddenOpponentRenderers);
             return;
         }
 
