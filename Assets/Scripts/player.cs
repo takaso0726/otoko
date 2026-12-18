@@ -207,6 +207,10 @@ public class Player : MonoBehaviour
     [SerializeField] AudioClip jumpSe;
     [Tooltip("ジャンプして地面に着地した時のSE（ジャンプ以外で空中に出た時の着地では鳴らない）")]
     [SerializeField] AudioClip landSe;
+    [Tooltip("★追加：ジャンプした直後、このフレーム数のあいだに起きた地面との接触は「着地」として扱わない（60F=1秒）。\n" +
+             "着地と同時にジャンプを入力した時、足など複数のコライダーが遅れて地面に触れた接触を着地と誤判定し、\n" +
+             "空中で接地フラグ（Jumpflag）が立つ／着地アニメ（Land）が残る不具合を防ぐ。0なら無効。")]
+    [SerializeField, Min(0)] int jumpLandIgnoreFrames = 6;
 
     [Header("【ジャンプ・しゃがみ】しゃがみ時のコライダー")]
     [SerializeField] float standHeight = 2.0f;
@@ -613,9 +617,9 @@ public class Player : MonoBehaviour
              "※この間は脱出できない。投げの後隙（throwHitFrames／throwReleaseRecoveryFrames）は、投げ飛ばした後から数える。")]
     [SerializeField, Min(0)] int throwCarryFrames = 30;
     [Tooltip("★追加：投げ中の水平方向の速度（1秒あたりの移動量）。向きは、投げが確定した時の移動スティックの方向（前/後）で決まる。")]
-    [SerializeField] float throwCarryHorizontalSpeed = 0.5f;
+    [SerializeField] float throwCarryHorizontalSpeed = 4f;
     [Tooltip("★追加：投げ中の上方向の速度（1秒あたりの移動量）。マイナスなら下へ動く。")]
-    [SerializeField] float throwCarryUpSpeed = 0.5f;
+    [SerializeField] float throwCarryUpSpeed = 1f;
     [Tooltip("★追加：投げ中の速度にかける倍率のグラフ。横軸＝投げ中の進行度（0＝投げ中の開始／1＝終了）、縦軸＝上の速度にかける倍率（1＝そのまま）。\n" +
              "例：0→1へ立ち上がるグラフなら、だんだん加速しながら投げ飛ばしへ入る。")]
     [SerializeField] AnimationCurve throwCarrySpeedCurve = AnimationCurve.Linear(0f, 1f, 1f, 1f);
@@ -1501,32 +1505,6 @@ public class Player : MonoBehaviour
     AudioSource se;
     PlayerInput playerInput;
     Vector2 moveInput;                        // 左スティックの現在値（OnMoveで更新され続ける）
-    Vector2 rawMoveInput;                     // ★追加：入力ロックに関係ない、スティックの実際の値（ロック解除時に復元する）
-
-    // ★追加：投げのカメラ演出（回り込み→停止→戻り）が終わるまで、全プレイヤーの入力を受け付けない。
-    //   ダウン中（HP<=0）の根性復活の連打だけは、復活の制限時間があるため対象外にしている。
-    bool IsThrowCameraInputBlocked => fightingCamera != null && fightingCamera.IsThrowCameraPlaying;
-    // CPU側（Enemy.csなど）がAPIを使わず独自に入力を扱う場合は、この値がtrueの間は何もしないこと
-    public static bool IsThrowCameraInputLocked { get; private set; }
-    bool wasThrowCameraInputBlocked;
-
-    void TickThrowCameraInputLock()
-    {
-        bool blocked = IsThrowCameraInputBlocked;
-        if (fightingCamera != null) IsThrowCameraInputLocked = blocked;
-
-        if (blocked)
-        {
-            if (!wasThrowCameraInputBlocked) ClearInputIntents(); // ロックに入る時、押しっぱなしの意図フラグを捨てる
-            moveInput = Vector2.zero;
-        }
-        else if (wasThrowCameraInputBlocked)
-        {
-            // ロック解除：スティックを握ったままでも、すぐ反映されるように実際の値へ戻す（AIは毎フレーム自分で設定する）
-            moveInput = (isResultMode || isAiControlled) ? Vector2.zero : rawMoveInput;
-        }
-        wasThrowCameraInputBlocked = blocked;
-    }
 
     // ボタン入力の「意図」フラグ。OnXコールバックで立てて、Update内で1回だけ消費してクリアする
     bool wantJump;
@@ -1708,6 +1686,8 @@ public class Player : MonoBehaviour
     private int hitCountThisAttack = 0;
     private AudioClip pendingAttackSe;            // ★追加：今の攻撃で「空振りでなければ鳴らす」技のSE（命中が確定した瞬間に鳴らす。空振りなら破棄）
     private bool throwGrabbedThisThrow = false;  // ★追加：今の投げ動作で相手を掴めたか（掴めなかった＝空振り）
+    private int jumpStartFrame = -9999;          // ★追加：最後にジャンプした（DoJumpを実行した）フレーム
+    private bool jumpGroundContactIgnored = false; // ★追加：ジャンプ直後の地面接触を無視した（離陸できていなければ後で着地扱いにする）
     private bool jumpLandSeArmed = false;        // ★追加：ジャンプで空中に出た後、まだ着地SEを鳴らしていないか
     private bool wasInThrowForMissSe = false;    // ★追加：前フレームで投げ動作の最中だったか
     private bool wasInAttackForMissSe = false; // ★追加：前フレームで攻撃（パンチ/キック系）の最中だったか（攻撃が途中で中断された時の空振りSE判定用）
@@ -2222,8 +2202,7 @@ public class Player : MonoBehaviour
     public void OnMove(InputValue value)
     {
         // ★追加：リザルト画面モード中はスティック入力をすべて無視する（移動・しゃがみ等を無効化）
-        rawMoveInput = value.Get<Vector2>();
-        moveInput = (isResultMode || IsThrowCameraInputBlocked) ? Vector2.zero : rawMoveInput; // ★投げのカメラ演出中も無効
+        moveInput = isResultMode ? Vector2.zero : value.Get<Vector2>();
     }
 
     // ★追加：ダウン中（HP<=0）の「根性復活」の連打を1回分カウントする。
@@ -2253,7 +2232,6 @@ public class Player : MonoBehaviour
     public void OnJump(InputValue value)
     {
         if (!value.isPressed) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         if (HP <= 0)
@@ -2270,7 +2248,6 @@ public class Player : MonoBehaviour
     public void OnPunch(InputValue value)
     {
         if (!value.isPressed) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
 
         // ★リザルト画面モード：攻撃として受け付ける（通知は、実際に攻撃が出るEnterPunch内で行う）
         if (isResultMode)
@@ -2294,7 +2271,6 @@ public class Player : MonoBehaviour
     public void OnKick(InputValue value)
     {
         if (!value.isPressed) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
 
         // ★リザルト画面モード：攻撃として受け付ける（通知は、実際に攻撃が出るEnterKick内で行う）
         if (isResultMode)
@@ -2318,7 +2294,6 @@ public class Player : MonoBehaviour
     public void OnStand(InputValue value)
     {
         if (!value.isPressed) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         if (HP <= 0)
@@ -2335,7 +2310,6 @@ public class Player : MonoBehaviour
     public void OnThrow(InputValue value)
     {
         if (!value.isPressed) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
         if (HP <= 0)
@@ -2353,7 +2327,6 @@ public class Player : MonoBehaviour
     public void OnL1(InputValue value)
     {
         if (!value.isPressed) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力を受け付けない
         Debug.Log($"[必殺調査] {name} L1入力 state={currentState} HP={HP} gauge={kankiGauge}/{specialRequiredGauge} frozen={IsActionFrozen} result={isResultMode}", this);
         if (isResultMode) return; // ★リザルト画面モード：攻撃ボタン以外は無効
 
@@ -2461,12 +2434,8 @@ public class Player : MonoBehaviour
         SyncIdleAnimation(); // ★追加：Idle状態の時だけAnimatorの"Idle"をtrueにする（取りこぼし防止の保険）
         SyncIdleFacingAnimation(); // ★追加：待機アニメーションを左向き／右向きで分けるため、現在の向きをAnimatorへ渡す
 
-        TickThrowCameraInputLock(); // ★追加：投げのカメラ演出が終わるまで入力を止める
-
         // ★追加：復活後の停止が終わったら、非表示にしていた相手を再表示する
         if (hiddenOpponentRenderers.Count > 0 && !IsRebornFreezing) ShowOpponentAfterReborn();
-        // ★追加：停止中に新しく表示された相手のRenderer（後から出たエフェクト等）も、毎フレーム隠し直す
-        else if (hiddenOpponentRenderers.Count > 0 && enemyPlayer != null) HideAllRenderersOf(enemyPlayer, hiddenOpponentRenderers);
 
         // ★追加：自分がダウン中の間、相手を非表示にする（ダウンが終われば再表示する）
         UpdateOpponentHideWhileDown();
@@ -3200,14 +3169,13 @@ public class Player : MonoBehaviour
     // 左スティック相当。x: +1で+Z方向／-1で-Z方向、y: -1でしゃがみ（下パンチ・下キック系）／+1で上パンチ・上キック
     public void AiSetMove(Vector2 v)
     {
-        moveInput = (isResultMode || IsThrowCameraInputBlocked) ? Vector2.zero : v; // ★投げのカメラ演出中は入力しない
+        moveInput = isResultMode ? Vector2.zero : v;
     }
 
     // ボタン押下。HP<=0（ダウン中）は、人間と同じく「根性復活の連打」として数える。
     public void AiPress(AiButton b)
     {
         if (!isAiControlled || isResultMode) return;
-        if (IsThrowCameraInputBlocked && HP > 0) return; // ★投げのカメラ演出中は入力しない
 
         if (HP <= 0)
         {
@@ -4613,6 +4581,8 @@ public class Player : MonoBehaviour
         StopMoveAnimation();
 
         animator.ResetTrigger("Land"); // ★追加：前回の着地フラグが未消費で残っていた場合に、次の着地で誤再生しないよう消す
+        jumpStartFrame = CurrentFrame; // ★追加：ジャンプ直後の地面接触を「着地」と誤判定しないための基準
+        jumpGroundContactIgnored = false;
         animator.SetTrigger("Jump");
         PlayActionSe(jumpSe);
         jumpLandSeArmed = true; // ★追加：次に着地した時に着地SEを鳴らす
@@ -5237,12 +5207,6 @@ public class Player : MonoBehaviour
 
         Vector3 launchDir = GetThrowDirectionFromStick();
 
-        // ★変更：カメラの回り込みは、投げ飛ばす瞬間ではなく「投げの入力が確定した時点」で開始する
-        //   （投げ中の運び(throwCarryFrames)がある場合も、入力と同時にカメラが動き出す）。
-        bool isBackThrowForCamera = Vector3.Dot(launchDir, transform.forward) < 0f;
-        if (fightingCamera != null) fightingCamera.StartThrowOrbit(transform, grabbedTarget.transform, isBackThrowForCamera);
-        else Debug.LogWarning($"[{PlayerName}] fightingCameraが未設定のため、投げの回り込みカメラが動きません。InspectorでFightingCameraControllerを割り当ててください。");
-
         // ★追加：投げ中(throwCarryFrames)があれば、まず相手を位置制御で運び、時間が来てから投げ飛ばす（FinishThrowCarry）。
         if (throwCarryFrames > 0)
         {
@@ -5330,11 +5294,13 @@ public class Player : MonoBehaviour
         //   向きの判定は投げる前の自分の向き(transform.forward)で行う。
         bool isBackThrow = Vector3.Dot(launchDir, transform.forward) < 0f;
 
-        // ※投げの回り込みカメラは、投げの入力が確定した時点（ResolveThrowLaunch）で開始済み。ここでは開始しない。
+        // ★追加：投げ飛ばした瞬間、投げた側を中心にカメラを1秒かけて回り込ませる（その後、引きながら通常位置へ戻る）
+        if (fightingCamera != null) fightingCamera.StartThrowOrbit(transform, grabbedTarget != null ? grabbedTarget.transform : null, isBackThrow);
+        else Debug.LogWarning($"[{PlayerName}] fightingCameraが未設定のため、投げの回り込みカメラが動きません。InspectorでFightingCameraControllerを割り当ててください。");
 
         grabbedTarget.LaunchByThrow(launchDir, throwHorizontalSpeed, throwUpSpeed, "Thrown", throwStunFrames);
-        // スローモーションは無効化（元の処理：grabbedTarget.StartThrowSlow(throwSlowSeconds, throwSlowForceRate,
-        //   launchDir.normalized * throwHorizontalSpeed + Vector3.up * throwUpSpeed);）
+        grabbedTarget.StartThrowSlow(throwSlowSeconds, throwSlowForceRate,
+            launchDir.normalized * throwHorizontalSpeed + Vector3.up * throwUpSpeed); // ★追加：投げ飛ばしたスローをかける
 
         if (isBackThrow)
         {
@@ -6107,46 +6073,6 @@ public class Player : MonoBehaviour
         fightingCamera.TriggerRebornStandUpHold(transform, FramesToSeconds(rebornStandUpFreezeFrames));
     }
 
-    // ★追加：相手(target)の見た目のRendererを、いま表示されているものすべて隠して record に記録する。
-    //   ・子オブジェクトのRendererに加えて、「子にしていない」エフェクト（足元の漢気チャージ／攻撃力上昇など）も対象にする。
-    //     （以前は子のRendererだけだったため、足元エフェクトが相手を隠している間も残ってしまっていた）
-    //   ・毎フレーム呼んでも、すでに隠したものは無効なのでスキップされる。後から出たエフェクト等だけが新たに隠れる。
-    static readonly System.Collections.Generic.List<UnityEngine.Renderer> hideScratch
-        = new System.Collections.Generic.List<UnityEngine.Renderer>();
-
-    static void HideAllRenderersOf(Player target, System.Collections.Generic.List<UnityEngine.Renderer> record)
-    {
-        if (target == null) return;
-
-        target.GetComponentsInChildren<UnityEngine.Renderer>(true, hideScratch);
-        HideRenderersInScratch(record);
-
-        // 子になっていない、相手が出しているエフェクト
-        HideEffectRenderers(target.activeKankiChargeEffect, record);
-        HideEffectRenderers(target.activeKankiChargeEffect_Ground, record);
-        HideEffectRenderers(target.activeReviveBuffEffect, record);
-        HideEffectRenderers(target.activeReviveBuffEffect_Ground, record);
-        HideEffectRenderers(target.activeGuardBuffEffect, record);
-    }
-
-    static void HideEffectRenderers(ParticleSystem fx, System.Collections.Generic.List<UnityEngine.Renderer> record)
-    {
-        if (fx == null) return;
-        fx.GetComponentsInChildren<UnityEngine.Renderer>(true, hideScratch);
-        HideRenderersInScratch(record);
-    }
-
-    static void HideRenderersInScratch(System.Collections.Generic.List<UnityEngine.Renderer> record)
-    {
-        foreach (UnityEngine.Renderer r in hideScratch)
-        {
-            if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
-            r.enabled = false;
-            record.Add(r);
-        }
-        hideScratch.Clear();
-    }
-
     // ★追加：復活停止中、相手（P2またはCPU）の見た目を隠す。隠す前に有効だったRendererだけを記録し、後で元に戻す。
     void HideOpponentForReborn()
     {
@@ -6156,9 +6082,15 @@ public class Player : MonoBehaviour
         //   両方が同時に見えなくなるのを防ぐ（今復活した側を表示し、復活していない側を隠す）。
         if (enemyPlayer != null) enemyPlayer.ShowOpponentAfterReborn();
 
-        if (enemyPlayer == null) return;
+        Component opponent = enemyPlayer;
+        if (opponent == null) return;
 
-        HideAllRenderersOf(enemyPlayer, hiddenOpponentRenderers);
+        foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
+        {
+            if (r == null || !r.enabled) continue;
+            r.enabled = false;
+            hiddenOpponentRenderers.Add(r);
+        }
     }
 
     // ★追加：自分をスポーン位置（Startで記録した座標）へ戻す。吹き飛び・移動の勢いが残らないよう速度は0にする。
@@ -6216,10 +6148,17 @@ public class Player : MonoBehaviour
 
         if (wantHide)
         {
-            if (enemyPlayer == null) return;
+            if (downHiddenOpponentRenderers.Count > 0) return; // すでに隠している
 
-            // ★変更：一度隠して終わりにせず、毎フレーム隠し直す（ダウン中に新しく出たエフェクト等が残らないように）
-            HideAllRenderersOf(enemyPlayer, downHiddenOpponentRenderers);
+            Component opponent = enemyPlayer;
+            if (opponent == null) return;
+
+            foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
+            {
+                if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
+                r.enabled = false;
+                downHiddenOpponentRenderers.Add(r);
+            }
             return;
         }
 
@@ -6607,6 +6546,17 @@ public class Player : MonoBehaviour
     {
         if (other.gameObject.CompareTag("Ground"))
         {
+            // ★追加：ジャンプした直後の地面接触は、着地として扱わない。
+            //   着地と同時にジャンプすると、先に触れたコライダーでジャンプが始まった後に、遅れて触れた別のコライダー
+            //   （足など）のOnCollisionEnterが届き、上昇中なのにJumpflag=true／Landトリガーが立ってしまっていた。
+            if (!Jumpflag && currentState != PlayerState.Thrown
+                && CurrentFrame - jumpStartFrame < jumpLandIgnoreFrames)
+            {
+                jumpGroundContactIgnored = true;
+                return;
+            }
+            jumpGroundContactIgnored = false;
+
             // ★追加：着地アニメーション用に、「空中にいた(Jumpflag=false)状態からの着地か」を先に控えておく。
             //   開始時にスポーンして床に触れただけ等、空中にいなかった場合はフラグを立てないため。
             if (CurrentFrame - thrownStartFrame >= minThrownFrames) EndThrowSlow(); // ★追加：着地したらスロー終了
@@ -6647,6 +6597,16 @@ public class Player : MonoBehaviour
     // ★追加：猶予中の接触を無視した後、そのまま地面に接し続けた場合でも着地できるようにする（操作不能のまま固まるのを防ぐ）
     void OnCollisionStay(Collision other)
     {
+        // ★追加：ジャンプ直後に無視した接触が、猶予を過ぎても続いている（＝実際には離陸できなかった）場合は、
+        //   着地イベントが二度と来ずに空中扱い（Jumpflag=false）のまま固まらないよう、ここで着地として扱う。
+        if (jumpGroundContactIgnored && !Jumpflag && other.gameObject.CompareTag("Ground")
+            && CurrentFrame - jumpStartFrame >= jumpLandIgnoreFrames)
+        {
+            jumpGroundContactIgnored = false;
+            OnCollisionEnter(other);
+            return;
+        }
+
         // ★追加：投げのダメージでダウンした場合も、接地していればスローを解除する
         if (isThrowSlow && other.gameObject.CompareTag("Ground")
             && CurrentFrame - thrownStartFrame >= minThrownFrames) EndThrowSlow();

@@ -252,6 +252,9 @@ public class FightingCameraController : MonoBehaviour
     [Tooltip("回り込みで指定の角度の位置に着いたあと、カメラをその場で止めておく時間（秒）。0なら止めずにすぐ戻りへ移る")]
     public float throwOrbitHoldDuration = 1.0f;
 
+    [Tooltip("★追加：ONなら、回り込み後にカメラを止めている間も、カメラの向き（注視点）を二人の中間点へ追従させ続ける（位置は止めたまま）。OFFなら従来どおり向きも固定。")]
+    public bool throwHoldTrackMidpoint = true;
+
     [Tooltip("回り込みの緩急。ONなら加速→減速（イーズイン・アウト）、OFFなら等速")]
     public bool throwOrbitEase = true;
 
@@ -1479,6 +1482,17 @@ public class FightingCameraController : MonoBehaviour
         if (_throwOrbitTimer >= throwOrbitDuration)
         {
             _throwOrbitHoldTimer += Time.deltaTime;
+
+            // ★追加：停止中もカメラの位置はそのままで、注視点だけ二人の中間点へ追従させる。
+            //   （投げられた側が飛んで中間点が動いても、常に画面の中心に捉え続ける。戻りへ移る瞬間も向きが連続する）
+            if (throwHoldTrackMidpoint)
+            {
+                Vector3 holdCenter = GetThrowOrbitCenter(_throwOrbitTarget, _throwOrbitOther);
+                Vector3 holdLookAt = holdCenter + Vector3.up * GetThrowOrbitEndLookHeight();
+                transform.LookAt(holdLookAt);
+                _smoothedLookAt = holdLookAt;
+            }
+
             if (_throwOrbitHoldTimer >= throwOrbitHoldDuration) BeginThrowReturn();
             return;
         }

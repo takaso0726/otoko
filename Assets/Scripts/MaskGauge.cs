@@ -21,6 +21,12 @@ using UnityEngine;
 //        Manual       … 他のスクリプトから SetRatio(0〜1) を呼ぶ
 //   3. Direction で減る向きを選ぶ（2P側は左右反転にしたければ RightToLeft など）。
 //
+// 【遅れて減る赤バー（ダメージ残像・任意）】
+//   trailMaskRect / trailFillRect を割り当てると、値が減った時に、少し遅れて赤バーが追いかけるように減る。
+//   ヒエラルキーの描画順（下にあるほど手前）は「背景 → 赤バーのMask → 緑バーのMask」にする。
+//   赤バー側のMaskには、このスクリプトは付けない（緑バーのMaskに付けた1つで両方を動かす）。
+//   未割り当てなら、従来どおり何もしない。
+//
 // ※Playerの値を毎フレーム読むため、GameMNG側のUI更新とは独立して動く。
 //   旧ゲージ（シリンダー）は非表示にするか、GameMNGからの更新対象から外すこと。
 //=====================================================
@@ -67,9 +73,23 @@ public class MaskGauge : MonoBehaviour
     [Tooltip("1秒あたりに動く割合（1＝全量を1秒で動く）。0なら即座に反映。値が大きいほど素早く追従する。")]
     [SerializeField, Min(0f)] float followSpeed = 2f;
 
+    [Header("遅れて減る赤バー（ダメージ残像・任意）")]
+    [Tooltip("赤バー用のRectMask2D（またはMask）を付けたRectTransform。緑バーのMaskと同じ位置・大きさにし、ヒエラルキーでは緑バーのMaskより上（＝奥）に置く。未割り当てなら赤バーなし。")]
+    [SerializeField] RectTransform trailMaskRect;
+    [Tooltip("赤バー本体（画像）のRectTransform。trailMaskRectの子にする。")]
+    [SerializeField] RectTransform trailFillRect;
+    [Tooltip("値が減ってから、赤バーが減り始めるまでの待ち時間（秒）。連続で減っている間は、減るたびに待ち直す。")]
+    [SerializeField, Min(0f)] float trailDelay = 0.5f;
+    [Tooltip("赤バーが減っていく速さ（1秒あたりの割合。1＝全量を1秒で減る）。0なら待ち時間が終わった瞬間に緑バーへ合わせる。")]
+    [SerializeField, Min(0f)] float trailSpeed = 0.6f;
+
     float targetRatio = 1f;    // 目標の割合（0〜1）
     float displayRatio = 1f;   // 実際に表示している割合（0〜1）
     float fullSize;            // フルの時の幅（縦方向なら高さ）
+    float trailRatio = 1f;     // 赤バーの表示割合（0〜1。常に displayRatio 以上）
+    float trailFullSize;       // 赤バーのフルの時の幅（縦方向なら高さ）
+    float trailHoldTimer;      // 赤バーが減り始めるまでの残り待ち時間
+    float prevDisplayRatio = 1f; // 前フレームの緑バーの表示割合（減った瞬間の検出用）
     bool initialized;
     float searchTimer;         // Player自動検索の間隔用
     float warnTimer;           // 未割り当て警告用
@@ -90,7 +110,16 @@ public class MaskGauge : MonoBehaviour
         if (!initialized) Initialize();
         targetRatio = ReadRatio(targetRatio);
         displayRatio = targetRatio;
+        ResetTrail();
         Apply();
+    }
+
+    // 赤バーを、緑バーの今の位置へ即座に合わせる
+    void ResetTrail()
+    {
+        trailRatio = displayRatio;
+        prevDisplayRatio = displayRatio;
+        trailHoldTimer = 0f;
     }
 
     // 起点側の端を固定するため、マスクの軸を「起点」に合わせ、中身をフルサイズで固定する
@@ -120,19 +149,35 @@ public class MaskGauge : MonoBehaviour
 
         if (fillRect != null)
         {
-            // 中身は「マスクの起点側の端」に固定し、常にフルサイズを保つ（マスクが縮んでも一緒に縮まない）
-            fillRect.anchorMin = originPivot;
-            fillRect.anchorMax = originPivot;
-            fillRect.pivot = originPivot;
-            fillRect.anchoredPosition = Vector2.zero;
-            fillRect.sizeDelta = new Vector2(
-                IsHorizontal ? fullSize : maskRect.rect.width,
-                IsHorizontal ? maskRect.rect.height : fullSize);
+            SetupFill(fillRect, maskRect, fullSize, originPivot);
         }
         else
         {
             Debug.LogWarning("[MaskGauge] fillRectが未設定です。バー本体の画像を割り当てないと、マスクを狭めた時に中身も一緒に縮みます。", this);
         }
+
+        // 遅れて減る赤バー（任意）。緑バーと同じ起点・同じ方向でセットアップする
+        if (trailMaskRect != null)
+        {
+            trailFullSize = IsHorizontal ? trailMaskRect.rect.width : trailMaskRect.rect.height;
+            if (trailFullSize <= 0f) trailFullSize = fullSize;
+
+            SetPivotKeepingPosition(trailMaskRect, originPivot);
+            if (trailFillRect != null) SetupFill(trailFillRect, trailMaskRect, trailFullSize, originPivot);
+            else Debug.LogWarning("[MaskGauge] trailFillRectが未設定です。赤バー本体の画像を割り当ててください。", this);
+        }
+    }
+
+    // 中身は「マスクの起点側の端」に固定し、常にフルサイズを保つ（マスクが縮んでも一緒に縮まない）
+    void SetupFill(RectTransform fill, RectTransform mask, float size, Vector2 originPivot)
+    {
+        fill.anchorMin = originPivot;
+        fill.anchorMax = originPivot;
+        fill.pivot = originPivot;
+        fill.anchoredPosition = Vector2.zero;
+        fill.sizeDelta = new Vector2(
+            IsHorizontal ? size : mask.rect.width,
+            IsHorizontal ? mask.rect.height : size);
     }
 
     // 方向ごとの「起点側のpivot」。LeftToRightなら左端(0, 0.5)
@@ -167,7 +212,34 @@ public class MaskGauge : MonoBehaviour
         if (followSpeed <= 0f) displayRatio = targetRatio;
         else displayRatio = Mathf.MoveTowards(displayRatio, targetRatio, followSpeed * Time.unscaledDeltaTime);
 
+        UpdateTrail();
         Apply();
+    }
+
+    // 赤バーの更新。値が減った時は、少し待ってから緑バーの位置まで追いかけて減る。
+    void UpdateTrail()
+    {
+        if (trailMaskRect == null) return;
+
+        // 緑バーが減っている間は、赤バーが動き出すまでの待ち時間を毎回やり直す（連続ダメージの間は赤が残り続ける）
+        if (displayRatio < prevDisplayRatio - 0.00001f) trailHoldTimer = trailDelay;
+        prevDisplayRatio = displayRatio;
+
+        // 回復した時・満タン・初期化時は、赤バーも即座に緑バーへ合わせる（赤が緑より短くならないように）
+        if (displayRatio >= trailRatio)
+        {
+            trailRatio = displayRatio;
+            return;
+        }
+
+        if (trailHoldTimer > 0f)
+        {
+            trailHoldTimer -= Time.unscaledDeltaTime;
+            return;
+        }
+
+        if (trailSpeed <= 0f) trailRatio = displayRatio;
+        else trailRatio = Mathf.MoveTowards(trailRatio, displayRatio, trailSpeed * Time.unscaledDeltaTime);
     }
 
     // Playerが未割り当ての間、playerSlot（P1/P2）に合うPlayerをシーンから探す。
@@ -228,6 +300,12 @@ public class MaskGauge : MonoBehaviour
         float size = fullSize * Mathf.Clamp01(displayRatio);
         maskRect.SetSizeWithCurrentAnchors(Axis, size);
 
+        // 赤バー（遅れて減る）。緑バーより短くならないようにしておく
+        if (trailMaskRect != null && trailFullSize > 0f)
+        {
+            float trailSize = trailFullSize * Mathf.Clamp01(Mathf.Max(trailRatio, displayRatio));
+            trailMaskRect.SetSizeWithCurrentAnchors(Axis, trailSize);
+        }
     }
 
     //-----------------------------------------------------
@@ -244,6 +322,7 @@ public class MaskGauge : MonoBehaviour
     {
         targetRatio = ReadRatio(targetRatio);
         displayRatio = targetRatio;
+        ResetTrail(); // 赤バーも即座に合わせる（ラウンド開始時のリセットなど）
         if (initialized && maskRect != null) Apply();
     }
 
