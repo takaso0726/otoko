@@ -5199,6 +5199,12 @@ public class Player : MonoBehaviour
 
         Vector3 launchDir = GetThrowDirectionFromStick();
 
+        // ★変更：カメラの回り込みは、投げ飛ばす瞬間ではなく「投げの入力が確定した時点」で開始する
+        //   （投げ中の運び(throwCarryFrames)がある場合も、入力と同時にカメラが動き出す）。
+        bool isBackThrowForCamera = Vector3.Dot(launchDir, transform.forward) < 0f;
+        if (fightingCamera != null) fightingCamera.StartThrowOrbit(transform, grabbedTarget.transform, isBackThrowForCamera);
+        else Debug.LogWarning($"[{PlayerName}] fightingCameraが未設定のため、投げの回り込みカメラが動きません。InspectorでFightingCameraControllerを割り当ててください。");
+
         // ★追加：投げ中(throwCarryFrames)があれば、まず相手を位置制御で運び、時間が来てから投げ飛ばす（FinishThrowCarry）。
         if (throwCarryFrames > 0)
         {
@@ -5286,13 +5292,11 @@ public class Player : MonoBehaviour
         //   向きの判定は投げる前の自分の向き(transform.forward)で行う。
         bool isBackThrow = Vector3.Dot(launchDir, transform.forward) < 0f;
 
-        // ★追加：投げ飛ばした瞬間、投げた側を中心にカメラを1秒かけて回り込ませる（その後、引きながら通常位置へ戻る）
-        if (fightingCamera != null) fightingCamera.StartThrowOrbit(transform, grabbedTarget != null ? grabbedTarget.transform : null, isBackThrow);
-        else Debug.LogWarning($"[{PlayerName}] fightingCameraが未設定のため、投げの回り込みカメラが動きません。InspectorでFightingCameraControllerを割り当ててください。");
+        // ※投げの回り込みカメラは、投げの入力が確定した時点（ResolveThrowLaunch）で開始済み。ここでは開始しない。
 
         grabbedTarget.LaunchByThrow(launchDir, throwHorizontalSpeed, throwUpSpeed, "Thrown", throwStunFrames);
-        grabbedTarget.StartThrowSlow(throwSlowSeconds, throwSlowForceRate,
-            launchDir.normalized * throwHorizontalSpeed + Vector3.up * throwUpSpeed); // ★追加：投げ飛ばしたスローをかける
+        // スローモーションは無効化（元の処理：grabbedTarget.StartThrowSlow(throwSlowSeconds, throwSlowForceRate,
+        //   launchDir.normalized * throwHorizontalSpeed + Vector3.up * throwUpSpeed);）
 
         if (isBackThrow)
         {

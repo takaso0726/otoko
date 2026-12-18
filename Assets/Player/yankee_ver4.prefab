@@ -1626,7 +1626,7 @@ MonoBehaviour:
   lockFacingDuringAction: 0
   enableBackStepAnimation: 1
   backStepSpeedRatio: 1
-  minPosition: {x: -10, y: 0.2, z: -10}
+  minPosition: {x: -10, y: 0, z: -10}
   maxPosition: {x: 10, y: 30, z: 10}
   limitByFootPosition: 1
   enablePlayerPush: 1
@@ -1966,6 +1966,8 @@ MonoBehaviour:
   escapeReductionFramesPerInput: 9
   throwHorizontalSpeed: 9
   throwUpSpeed: 15
+  throwSlowSeconds: 1
+  throwSlowForceRate: 0.3
   grabFailHorizontalSpeed: 5
   grabFailUpSpeed: 1
   throwInputStartDelayFrames: 10
@@ -2005,6 +2007,33 @@ MonoBehaviour:
     m_RotationOrder: 4
   grabHoldFrames: 40
   grabHoldOffset: {x: 0, y: 1, z: 2.5}
+  throwCarryFrames: 30
+  throwCarryHorizontalSpeed: 0.5
+  throwCarryUpSpeed: 0.5
+  throwCarrySpeedCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   throwReleaseRecoveryFrames: 20
   throwWhiffRecoveryFrames: 20
   throwEscapedRecoveryFrames: 20

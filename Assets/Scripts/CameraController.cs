@@ -215,9 +215,6 @@ public class FightingCameraController : MonoBehaviour
     [Tooltip("投げ飛ばした瞬間に、投げたキャラクターを中心にカメラが弧を描いて回り込む演出を行うかどうか")]
     public bool throwOrbitEnabled = true;
 
-    [Tooltip("ONなら、後ろ投げのときは前投げと回る向きを反転する（行き・戻りとも）。OFFなら常に同じ基準で向きを決める")]
-    public bool throwOrbitReverseOnBackThrow = true;
-
     [Tooltip("ONなら、投げたキャラと投げられたキャラの中間点を中心に回り、二人が画面に収まる距離まで自動で引く。OFFなら投げたキャラだけを中心にする")]
     public bool throwOrbitFrameBoth = true;
 
@@ -229,6 +226,10 @@ public class FightingCameraController : MonoBehaviour
 
     [Tooltip("回り込む角度（度）。180＝キャラの正面側を通って反対側まで")]
     public float throwOrbitAngle = 180f;
+
+    [Tooltip("回り込みで、元のメインカメラ正面から左右に何度まで行けるか。90未満なら、どちらのキャラが投げても必ず元のカメラ側に留まる")]
+    [Range(0f, 90f)]
+    public float throwOrbitMaxSideAngle = 80f;
 
     [Tooltip("回り込み終了時のキャラからの水平距離（m）。0以下なら演出開始時のカメラ距離のまま")]
     public float throwOrbitRadius = 0f;
@@ -247,6 +248,9 @@ public class FightingCameraController : MonoBehaviour
 
     [Tooltip("煽り時に見上げる高さ（足元からの高さ）。カメラの高さとの差が大きいほど見上げる角度が強くなる")]
     public float throwOrbitLowAngleLookAtHeight = 1.8f;
+
+    [Tooltip("回り込みで指定の角度の位置に着いたあと、カメラをその場で止めておく時間（秒）。0なら止めずにすぐ戻りへ移る")]
+    public float throwOrbitHoldDuration = 1.0f;
 
     [Tooltip("回り込みの緩急。ONなら加速→減速（イーズイン・アウト）、OFFなら等速")]
     public bool throwOrbitEase = true;
@@ -327,6 +331,7 @@ public class FightingCameraController : MonoBehaviour
     private Vector3 _currentLookAtVelocity;
     private Vector3 _smoothedLookAt;
     private Quaternion _lockedRotation; // 回転固定時に使う向き
+    private float _homeCameraAngle;     // 開始時にメインカメラがあった側の方位（度。Atan2(x,z)基準）
 
     // フォーカス（勝者ズーム）関連
     private bool _isFocusMode = false;
@@ -346,11 +351,15 @@ public class FightingCameraController : MonoBehaviour
     private Transform _throwOrbitTarget;
     private Transform _throwOrbitOther;    // 投げられた側（二人を映すための2人目）
     private float _throwOrbitTimer;
+    private float _throwOrbitHoldTimer;   // 到着後にカメラを止めている経過時間
     private float _throwOrbitStartAngle;   // 開始時のカメラ方位（度。Atan2(x,z)基準）
     private float _throwOrbitSweep;        // 回り込む角度（符号付き。正面側を通る向きに決定済み）
     private float _throwOrbitStartRadius;
     private float _throwOrbitEndRadius;
     private float _throwOrbitStartHeight;  // 対象の足元からの高さ
+    private Transform _throwFlyTarget;     // 飛ぶ方向を調べる相手（投げられた側）
+    private Vector3 _throwFlyStartPos;     // 投げた瞬間の相手の位置
+    private float _throwOrbitGoalSweep;    // 向かうべき回り込み角度
     private float _throwOrbitEndHeight;
 
     // 投げ回り込み後の「引きながら通常位置へ戻る」演出関連
@@ -402,6 +411,9 @@ public class FightingCameraController : MonoBehaviour
 
     void Awake()
     {
+        // 演出で動く前の向きから、メインカメラが置かれていた側を記録する（向きの逆側にカメラがある）
+        _homeCameraAngle = transform.eulerAngles.y + 180f;
+
         if (persistJumpCameraSetting && PlayerPrefs.HasKey(JumpModePrefsKey))
         {
             jumpCameraMode = (JumpCameraMode)Mathf.Clamp(PlayerPrefs.GetInt(JumpModePrefsKey), 0, 2);
@@ -419,6 +431,12 @@ public class FightingCameraController : MonoBehaviour
         _lockedRotation = useInitialRotationAsLocked
             ? transform.rotation
             : Quaternion.Euler(lockedEulerAngles);
+
+        // 「元のメインカメラ側」の方位を、実際に通常追従で使われるカメラの方位から確定する。
+        // （Awakeの時点の向きと、固定回転／baseOffsetが食い違っていても、投げ回り込みが反対側へ回らないように）
+        _homeCameraAngle = lockRotation
+            ? _lockedRotation.eulerAngles.y + 180f
+            : Mathf.Atan2(baseOffset.x, baseOffset.z) * Mathf.Rad2Deg;
     }
 
     /// <summary>
@@ -517,7 +535,7 @@ public class FightingCameraController : MonoBehaviour
             return;
         }
 
-        // 投げ飛ばし：投げたキャラの正面側を通って反対側まで、1秒かけて弧を描く
+        // 投げ飛ばし：元のカメラ側の範囲内で弧を描く
         if (_isThrowOrbitMode)
         {
             UpdateThrowOrbitCamera();
@@ -1316,13 +1334,13 @@ public class FightingCameraController : MonoBehaviour
 
     /// <summary>
     /// 投げ飛ばした瞬間に呼び出す。pivot（投げたキャラ）を中心に、現在のカメラ位置から
-    /// pivotの正面側を通って反対側まで、throwOrbitDuration秒かけて弧を描くように移動する。
+    /// 元のメインカメラ側の範囲内で、pivotの正面寄りへthrowOrbitDuration秒かけて弧を描くように移動する。
     /// throwOrbitFrameBothがONで other を渡した場合は、二人の中間点を中心に回り、二人が収まる距離まで引く。
     /// 呼び出し例（Player.ResolveThrowLaunch内）：fightingCamera.StartThrowOrbit(transform, grabbedTarget.transform, isBackThrow);
     /// </summary>
     /// <param name="pivot">回り込みの基準にするキャラクター（通常は投げた側。「正面」の判定に使う）</param>
     /// <param name="other">投げられた側のキャラクター（nullなら pivot だけを映す）</param>
-    /// <param name="isBackThrow">後ろ投げならtrue。throwOrbitReverseOnBackThrowがONのとき、前投げと逆向きに回る</param>
+    /// <param name="isBackThrow">後ろ投げならtrue。飛ぶ方向の予測に使う</param>
     public void StartThrowOrbit(Transform pivot, Transform other, bool isBackThrow = false)
     {
         if (!throwOrbitEnabled || pivot == null)
@@ -1345,20 +1363,28 @@ public class FightingCameraController : MonoBehaviour
         float startAngle = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
         float frontAngle = Mathf.Atan2(pivot.forward.x, pivot.forward.z) * Mathf.Rad2Deg;
 
-        // 正面方向までの符号付き角度差。その向きへ回れば、必ず正面側を通過する
-        // （180度回る場合、開始位置から正面までは最大180度以内なので、弧の途中で正面を通る）
-        float toFront = Mathf.DeltaAngle(startAngle, frontAngle);
-        float dirSign = toFront >= 0f ? 1f : -1f;
+        // 弧の出発点を「元のメインカメラ側」の範囲（正面から左右 throwOrbitMaxSideAngle 度以内）に収める。
+        // 開始時のカメラが何らかの理由で元の側から外れていても、奥側を回らず、必ず元のカメラ側から弧を描く
+        float startOffset = Mathf.Clamp(
+            Mathf.DeltaAngle(_homeCameraAngle, startAngle),
+            -throwOrbitMaxSideAngle,
+            throwOrbitMaxSideAngle
+        );
+        startAngle = _homeCameraAngle + startOffset;
 
-        // 後ろ投げは前投げと逆回りにする（戻りフェーズも_throwOrbitSweepの符号を引き継ぐので一緒に反転する）
-        if (isBackThrow && throwOrbitReverseOnBackThrow) dirSign = -dirSign;
+        // 相手が動き出すまでの予測：前投げは正面、後ろ投げは背後へ飛ぶ
+        Vector3 flyDir = isBackThrow ? -pivot.forward : pivot.forward;
 
         _isThrowOrbitMode = true;
         _throwOrbitTarget = pivot;
         _throwOrbitOther = framed;
         _throwOrbitTimer = 0f;
+        _throwOrbitHoldTimer = 0f;
         _throwOrbitStartAngle = startAngle;
-        _throwOrbitSweep = dirSign * Mathf.Abs(throwOrbitAngle);
+        _throwFlyTarget = other;
+        _throwFlyStartPos = other != null ? other.position : Vector3.zero;
+        _throwOrbitGoalSweep = GetThrowSweep(startAngle, flyDir);
+        _throwOrbitSweep = _throwOrbitGoalSweep;
 
         _throwOrbitStartRadius = flat.magnitude;
         _throwOrbitEndRadius = throwOrbitRadius > 0f ? throwOrbitRadius : _throwOrbitStartRadius;
@@ -1366,6 +1392,24 @@ public class FightingCameraController : MonoBehaviour
         _throwOrbitEndHeight = throwOrbitLowAngle
             ? throwOrbitLowAngleHeight
             : (throwOrbitHeight >= 0f ? throwOrbitHeight : _throwOrbitStartHeight);
+    }
+
+    /// <summary>
+    /// 飛ぶ方向の側（画面の左右）へカメラが動く回り込み角度を返す。
+    /// 行き先は元のカメラ正面から throwOrbitMaxSideAngle 度以内なので、奥側へは回らない。
+    /// </summary>
+    private float GetThrowSweep(float startAngle, Vector3 flyDir)
+    {
+        float side = Vector3.Dot(flyDir, GetHomeRight());
+        float endOffset = (side >= 0f ? -1f : 1f) * Mathf.Min(Mathf.Abs(throwOrbitAngle), throwOrbitMaxSideAngle);
+        return endOffset - Mathf.DeltaAngle(_homeCameraAngle, startAngle);
+    }
+
+    /// <summary>元のカメラ位置から見た画面の右方向（水平）</summary>
+    private Vector3 GetHomeRight()
+    {
+        float rad = (_homeCameraAngle - 90f) * Mathf.Deg2Rad;
+        return new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
     }
 
     /// <summary>投げ飛ばし回り込み演出を中断し、通常の追従モードへ戻す</summary>
@@ -1414,9 +1458,30 @@ public class FightingCameraController : MonoBehaviour
             return;
         }
 
+        // 指定の角度の位置に着いたら、throwOrbitHoldDuration 秒だけカメラを止める（位置も向きも触らない）
+        if (_throwOrbitTimer >= throwOrbitDuration)
+        {
+            _throwOrbitHoldTimer += Time.deltaTime;
+            if (_throwOrbitHoldTimer >= throwOrbitHoldDuration) BeginThrowReturn();
+            return;
+        }
+
         _throwOrbitTimer += Time.deltaTime;
         float t = Mathf.Clamp01(_throwOrbitTimer / Mathf.Max(0.0001f, throwOrbitDuration));
         float k = throwOrbitEase ? Mathf.SmoothStep(0f, 1f, t) : t;
+
+        // 相手が左右に0.3m以上動いたら、実際に飛んでいる方向を優先する
+        if (_throwFlyTarget != null)
+        {
+            Vector3 moved = _throwFlyTarget.position - _throwFlyStartPos;
+            if (Mathf.Abs(Vector3.Dot(moved, GetHomeRight())) > 0.3f)
+            {
+                _throwOrbitGoalSweep = GetThrowSweep(_throwOrbitStartAngle, moved);
+                _throwFlyTarget = null; // 向きは一度だけ決める（跳ね返りで振り回されないように）
+            }
+        }
+        // 予測と逆だった場合も、カメラが飛ばないように素早く滑らかに切り替える
+        _throwOrbitSweep = Mathf.MoveTowards(_throwOrbitSweep, _throwOrbitGoalSweep, 720f * Time.deltaTime);
 
         float angle = _throwOrbitStartAngle + _throwOrbitSweep * k;
         float rad = angle * Mathf.Deg2Rad;
@@ -1441,7 +1506,8 @@ public class FightingCameraController : MonoBehaviour
         // 通常追従へ戻った時に注視点が飛ばないよう、内部状態も合わせておく
         _smoothedLookAt = lookAtTarget;
 
-        if (t >= 1f)
+        // 止める時間が0なら、到着した瞬間に戻りへ。そうでなければ次フレームから停止に入る
+        if (t >= 1f && throwOrbitHoldDuration <= 0f)
         {
             BeginThrowReturn();
         }
