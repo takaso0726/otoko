@@ -983,8 +983,8 @@ MonoBehaviour:
   guardImpactVolume: {fileID: 832575518}
   guardImpactVolumeWeight: 1
   volumeWeightSmoothSpeed: 8
-  throwOrbitEnabled: 1
-  throwOrbitFrameBoth: 1
+  throwOrbitEnabled: 0
+  throwOrbitFrameBoth: 0
   throwOrbitFitMultiplier: 4
   throwOrbitDuration: 0.5
   throwOrbitAngle: 50
@@ -992,14 +992,14 @@ MonoBehaviour:
   throwOrbitRadius: 8
   throwOrbitHeight: 0.5
   throwOrbitLookAtHeight: 0
-  throwOrbitLowAngle: 1
+  throwOrbitLowAngle: 0
   throwOrbitLowAngleHeight: 0.3
   throwOrbitLowAngleLookAtHeight: 3
   throwOrbitHoldDuration: 1
-  throwHoldTrackMidpoint: 1
-  throwOrbitEase: 1
+  throwHoldTrackMidpoint: 0
+  throwOrbitEase: 0
   throwReturnDuration: 0.3
-  throwReturnOrbit: 1
+  throwReturnOrbit: 0
   throwReturnPullBackDistance: 3
   rebornCloseUpDistance: 3.5
   rebornPullBackDistance: 5

@@ -1716,6 +1716,7 @@ MonoBehaviour:
   Jumpflag: 0
   jumpSe: {fileID: 8300000, guid: e7ef3a2c0a885ae478301f82a1a64e38, type: 3}
   landSe: {fileID: 8300000, guid: 579c6f92e9d242d41bf209a1d043d331, type: 3}
+  jumpLandIgnoreFrames: 6
   standHeight: 1.93
   standCenter: {x: 0, y: 0.82, z: 0}
   crouchHeight: 1.15
@@ -2077,7 +2078,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   grabHoldFrames: 40
-  grabHoldOffset: {x: 0, y: 0.36, z: 1.82}
+  grabHoldOffset: {x: 0, y: 0.36, z: 0.5}
   throwCarryFrames: 30
   throwCarryHorizontalSpeed: 0.5
   throwCarryUpSpeed: 0.5
