@@ -2898,6 +2898,7 @@ public class Player : MonoBehaviour
 
     void LateUpdate()
     {
+        UpdateOpponentHideWhileDown(); // Updateの後に表示されたものも、描画前に隠す
         SyncGrabCollider(); // ★掴み中は本体コライダーを動きに追従させる
         SyncThrowHoldAnimation(); // ★掴んでいる間だけThrow-hold(Bool)をONにする
 
@@ -6148,24 +6149,19 @@ public class Player : MonoBehaviour
 
         if (wantHide)
         {
-            if (downHiddenOpponentRenderers.Count > 0) return; // すでに隠している
+            if (enemyPlayer == null) return;
 
-            Component opponent = enemyPlayer;
-            if (opponent == null) return;
-
-            foreach (UnityEngine.Renderer r in opponent.GetComponentsInChildren<UnityEngine.Renderer>(true))
-            {
-                if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
-                r.enabled = false;
-                downHiddenOpponentRenderers.Add(r);
-            }
+            // 毎フレーム調べ直し、後から表示されたものも隠す
+            HideForDown(enemyPlayer);
+            HideForDown(enemyPlayer.activeKankiChargeEffect_Ground); // 足元エフェクトは相手の子ではないので個別に隠す
+            HideForDown(enemyPlayer.activeReviveBuffEffect_Ground);
             return;
         }
 
         if (downHiddenOpponentRenderers.Count == 0) return;
 
         // 復活直後の停止中は、復活後の非表示処理に引き継ぐ（停止が終わるまで相手を映さない）
-        if (IsRebornFreezing && hideOpponentDuringRebornFreeze && hiddenOpponentRenderers.Count == 0)
+        if (IsRebornFreezing && hideOpponentDuringRebornFreeze)
         {
             hiddenOpponentRenderers.AddRange(downHiddenOpponentRenderers);
             downHiddenOpponentRenderers.Clear();
@@ -6173,6 +6169,19 @@ public class Player : MonoBehaviour
         }
 
         ShowOpponentAfterDown();
+    }
+
+    // ダウン中の非表示：root以下の有効なRendererを無効にして記録する
+    void HideForDown(Component root)
+    {
+        if (root == null) return;
+
+        foreach (UnityEngine.Renderer r in root.GetComponentsInChildren<UnityEngine.Renderer>(true))
+        {
+            if (r == null || !r.enabled) continue; // 隠す前に有効だったRendererだけ記録する
+            r.enabled = false;
+            downHiddenOpponentRenderers.Add(r);
+        }
     }
 
     // ★追加：ダウン中に非表示にしていた相手のRendererを元に戻す。
@@ -6189,6 +6198,7 @@ public class Player : MonoBehaviour
     void OnDisable()
     {
         ShowOpponentAfterDown();
+        ShowOpponentAfterReborn();
     }
 
     // ★追加：足元エフェクトはプレイヤーの子にしていないため、キャラ破棄時（F9再生成・シーン遷移など）に置き去りにならないよう消す
