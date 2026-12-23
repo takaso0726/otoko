@@ -87,7 +87,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Down-fail
-  m_Speed: 1.7
+  m_Speed: 0.7
   m_CycleOffset: 0
   m_Transitions: []
   m_StateMachineBehaviours: []
@@ -99,7 +99,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -203655887218126122, guid: 676890181666ec0498bd39bccc85c6e8, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: bd0faa90a54493843ab952114c22ff6d, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -1396,7 +1396,7 @@ AnimatorState:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Grabbed
-  m_Speed: 1
+  m_Speed: 1.5
   m_CycleOffset: 0
   m_Transitions:
   - {fileID: -5514533005745022397}
@@ -1411,7 +1411,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -203655887218126122, guid: ddd5c43321f4e844aa03cf7ec40a0b8b, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: 4bd4f16b2b7d89e4b863f84eb024fdc9, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -2214,7 +2214,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 1827226128182048838, guid: 6608d012e6ab7c549ac50f3ccdeb4915, type: 3}
+  m_Motion: {fileID: 1827226128182048838, guid: 20247c22c191f554bb2ad3ebab623970, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
